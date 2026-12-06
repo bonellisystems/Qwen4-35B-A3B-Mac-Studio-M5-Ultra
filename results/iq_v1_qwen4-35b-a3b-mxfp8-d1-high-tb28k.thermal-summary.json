@@ -1,0 +1,41 @@
+{
+  "machine": {
+    "hw_model": "Mac17,15",
+    "chip": "Apple M5 Ultra",
+    "ram_gb": 512,
+    "os_version": "27.2.1",
+    "os_build": "26B131"
+  },
+  "channels": {
+    "GPU_Energy": true,
+    "GPUPH": true,
+    "BSTGPUPH": true,
+    "GPU_CLTM": true
+  },
+  "verdict": "NOT CAPPED",
+  "load_time_s": 5338.0191000005425,
+  "load_rule": ">50 W",
+  "cap_onset_s": null,
+  "pct_capped": 0.0,
+  "deepest_cltm": "NO_CLTM",
+  "highest_bst": "P13",
+  "top_bst_requested": 10544,
+  "busy_samples": 10544,
+  "gpu_w_p90_before_cap": 73.8097,
+  "gpu_w_p90_while_capped": null,
+  "gpu_w_mean_load": 73.18502342564491,
+  "gpu_w_p50_load": 72.7865,
+  "gpu_w_p90_load": 73.8097,
+  "gpu_busy_mean_pct": 99.99888670974919,
+  "peak_fan_tgt": 2132.0,
+  "peak_fan_act": 2134.0,
+  "f0mx": 3625.0,
+  "hottest_die": 75.15,
+  "max_tvdg": 81.5,
+  "max_tvs1": 47.93,
+  "tvs1_at_onset": null,
+  "peak_tp": 0,
+  "pd0r_median": 204.319,
+  "pd0r_peak": 216.789,
+  "sample_count": 10674
+}

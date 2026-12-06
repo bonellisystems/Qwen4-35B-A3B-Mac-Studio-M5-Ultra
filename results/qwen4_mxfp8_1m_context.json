@@ -1,0 +1,49 @@
+{
+  "model": "Duckets/Qwen4-35B-A3B-Splash-8bit",
+  "engine": "Splash 1.7.7 (Metal 4.1, BF16 KV/act, FP32 GDN, exact, --max-context 1048576)",
+  "needles": {
+    "alpha": "A-294DC7",
+    "beta": "B-6C76FF",
+    "gamma": "G-C77006"
+  },
+  "cold": {
+    "prompt_tokens": 1004650,
+    "cached_tokens": 0,
+    "completion_tokens": 42,
+    "ttft_s": 194.016,
+    "gen_s": 0.146,
+    "total_s": 194.162,
+    "prefill_tps": 5178.2,
+    "decode_tps": 280.5,
+    "content": "```json\n{\"alpha\": \"A-294DC7\", \"beta\": \"B-6C76FF\", \"gamma\": \"G-C77006\"}\n```",
+    "mem_after": {
+      "vram_used_gib": 78.2,
+      "vram_alloc_gib": 78.27,
+      "swap_used_mib": 0.2
+    },
+    "needle_hits": {
+      "alpha": true,
+      "beta": true,
+      "gamma": true
+    },
+    "needles_passed": 3,
+    "needles_total": 3
+  },
+  "warm": {
+    "prompt_tokens": 1004645,
+    "cached_tokens": 1004576,
+    "completion_tokens": 192,
+    "ttft_s": 0.162,
+    "gen_s": 0.953,
+    "total_s": 1.115,
+    "prefill_tps": 6202729.6,
+    "decode_tps": 200.5,
+    "content": "This telemetry archive cycles through six repeating hardware and systems-engineering themes on a fixed 6-entry rotation: (1) Apple M5 Ultra 80-core Metal 4.1 unified memory fabric with 819 GB/s bandwidth and zero-copy page tables; (2) Hybrid Gated DeltaNet FP32 recurrent states with BF16 exact sparse attention over 1M-token context; (3) RadixArk DFlash2 block-diffusion speculative decoding with full-row exact verification and MXFP8 expert matmuls; (4) Distributed Raft consensus log compaction with monotonic term guarantees and deterministic state-machine snapshots; (5) Modern compiler SSA dominance frontiers, polyhedral loop fusion, register coalescing, and vectorization passes; (6) NVMe Gen5 scatter-gather DMA rings, copy-on-write APFS block clones, and atomic fsync metadata journaling. Each entry carries a revision counter",
+    "mem_after": {
+      "vram_used_gib": 78.39,
+      "vram_alloc_gib": 78.46,
+      "swap_used_mib": 0.2
+    },
+    "beta_hit": false
+  }
+}

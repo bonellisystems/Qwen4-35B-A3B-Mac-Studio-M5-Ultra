@@ -32,6 +32,24 @@ import tasks_intel as T  # noqa: E402
 
 def query_gpu() -> dict:
     try:
+        import platform, re as _re
+        if platform.system() == "Darwin":
+            out = subprocess.check_output(
+                ["ioreg", "-r", "-c", "AGXAccelerator", "-w", "0"],
+                text=True,
+                timeout=5,
+            )
+            in_use = _re.search(r'"In use system memory"=(\d+)', out)
+            alloc = _re.search(r'"Alloc system memory"=(\d+)', out)
+            swap_out = subprocess.check_output(["sysctl", "-n", "vm.swapusage"], text=True, timeout=5)
+            swap_m = _re.search(r"used\s*=\s*([0-9.]+)([MG])", swap_out)
+            swap_mib = float(swap_m.group(1)) * (1024.0 if swap_m.group(2) == "G" else 1.0) if swap_m else 0.0
+            return {
+                "vram_used_mib": int(int(in_use.group(1)) / (1024 * 1024)) if in_use else 0,
+                "vram_alloc_mib": int(int(alloc.group(1)) / (1024 * 1024)) if alloc else 0,
+                "swap_used_mib": round(swap_mib, 1),
+                "backend": "apple-metal",
+            }
         out = subprocess.check_output(
             [
                 "nvidia-smi",
@@ -245,6 +263,8 @@ def main() -> int:
     ap.add_argument("--out", required=True)
     ap.add_argument("--skip-vision", action="store_true")
     ap.add_argument("--skip-long", action="store_true")
+    ap.add_argument("--thinking", action="store_true", help="Enable Qwen4 native thinking mode on intelligence suites")
+    ap.add_argument("--effort", default="high", help="Reasoning effort when --thinking is set (low|high|xhigh)")
     args = ap.parse_args()
 
     t_start = time.perf_counter()
@@ -268,10 +288,12 @@ def main() -> int:
     }
 
     # ---- 1. CODE EXECUTION (8) ----
-    print("\n[1/8] Code Execution (8 tasks, live Python tests)...", flush=True)
+    think_on = bool(args.thinking)
+    eff = args.effort if think_on else "off"
+    print(f"\n[1/8] Code Execution (8 tasks, live Python tests, thinking={think_on} effort={eff})...", flush=True)
     code_res = []
     for task in T.CODE_TASKS:
-        r = post_chat(args.url, args.model, [{"role": "user", "content": task["prompt"]}], max_tokens=1024, temperature=0.0, thinking=False)
+        r = post_chat(args.url, args.model, [{"role": "user", "content": task["prompt"]}], max_tokens=4096 if think_on else 1024, temperature=0.0, thinking=think_on)
         ok, detail = T.run_code_test(r["content"], task["test_code"])
         code_res.append({"id": task["id"], "pass": ok, "detail": detail, "elapsed_s": r["elapsed_s"]})
         print(f"  {task['id']:22s} {'PASS' if ok else 'FAIL'} ({r['elapsed_s']}s) {'' if ok else detail}", flush=True)
@@ -282,7 +304,7 @@ def main() -> int:
     print("\n[2/8] Multi-Step Math & Logic (10 tasks)...", flush=True)
     math_res = []
     for task in T.MATH_TASKS:
-        r = post_chat(args.url, args.model, [{"role": "user", "content": task["prompt"] + " Be concise."}], max_tokens=1024, temperature=0.0, thinking=False)
+        r = post_chat(args.url, args.model, [{"role": "user", "content": task["prompt"] + " Be concise."}], max_tokens=4096 if think_on else 1024, temperature=0.0, thinking=think_on)
         got = T.extract_final_math(r["content"])
         ok = got == task["expected"]
         math_res.append({"id": task["id"], "pass": ok, "expected": task["expected"], "got": got, "elapsed_s": r["elapsed_s"]})
@@ -294,7 +316,7 @@ def main() -> int:
     print("\n[3/8] Hard STEM & CS MCQ (12 tasks)...", flush=True)
     mcq_res = []
     for task in T.MCQ_TASKS:
-        r = post_chat(args.url, args.model, [{"role": "user", "content": task["prompt"]}], max_tokens=16, temperature=0.0, thinking=False)
+        r = post_chat(args.url, args.model, [{"role": "user", "content": task["prompt"]}], max_tokens=2048 if think_on else 16, temperature=0.0, thinking=think_on)
         got = T.extract_mcq_letter(r["content"])
         ok = got == task["expected"]
         mcq_res.append({"id": task["id"], "pass": ok, "expected": task["expected"], "got": got, "raw": r["content"].strip()[:40]})
@@ -306,7 +328,7 @@ def main() -> int:
     print("\n[4/8] Strict Instruction Following (8 tasks)...", flush=True)
     if_res = []
     for task in T.IF_TASKS:
-        r = post_chat(args.url, args.model, [{"role": "user", "content": task["prompt"]}], max_tokens=384, temperature=0.0, thinking=False)
+        r = post_chat(args.url, args.model, [{"role": "user", "content": task["prompt"]}], max_tokens=2048 if think_on else 384, temperature=0.0, thinking=think_on)
         ok, detail = task["checker"](r["content"])
         if_res.append({"id": task["id"], "pass": ok, "detail": detail, "raw_preview": r["content"].strip()[:160]})
         print(f"  {task['id']:22s} {'PASS' if ok else 'FAIL'} {'' if ok else detail}", flush=True)
@@ -322,9 +344,9 @@ def main() -> int:
                 args.url,
                 args.model,
                 [{"role": "user", "content": task["prompt"]}],
-                max_tokens=256,
+                max_tokens=2048 if think_on else 256,
                 temperature=0.0,
-                thinking=False,
+                thinking=think_on,
                 tools=T.TOOLS_SCHEMA,
             )
             tcs = r["tool_calls"]

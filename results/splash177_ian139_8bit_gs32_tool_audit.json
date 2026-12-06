@@ -1,0 +1,111 @@
+{
+  "label": "qwen4-35b-a3b",
+  "url": "http://127.0.0.1:8895",
+  "model": "qwen4-35b-a3b",
+  "tests": {
+    "A_multiturn_nothink": {
+      "pass": true,
+      "turns": 4,
+      "calls": [
+        "lookup_user",
+        "get_order",
+        "issue_refund"
+      ],
+      "has_confirmation": true,
+      "bad_finish_reason": false,
+      "leaks": [],
+      "final_snippet": "The refund has been successfully processed. Here are the details:\n\n- **Customer:** Alice (USR-42)\n- **Order:** ORD-9042 (Mechanical Keyboard)\n- **Refund Amount:** $149.50\n- **Refund Confirmation Code:** **REF-778899**\n\nT"
+    },
+    "B_parallel_nothink": {
+      "pass": true,
+      "count": 2,
+      "calls": [
+        [
+          "get_weather",
+          {
+            "city": "Tokyo"
+          }
+        ],
+        [
+          "get_weather",
+          {
+            "city": "Paris"
+          }
+        ]
+      ],
+      "finish_reason": "tool_calls",
+      "leaks": []
+    },
+    "C_forced_schema": {
+      "required": {
+        "pass": true,
+        "http": 200,
+        "n_calls": 1,
+        "finish_reason": "tool_calls"
+      },
+      "named": {
+        "pass": true,
+        "http": 200,
+        "name": "get_time"
+      },
+      "json_schema": {
+        "pass": true,
+        "http": 200,
+        "content": "{\"city\": \"Tokyo\", \"population_millions\": 14, \"is_capital\": true}"
+      },
+      "pass": true
+    },
+    "D_streaming_nothink": {
+      "pass": true,
+      "n_chunks": 9,
+      "assembled": {
+        "0": {
+          "id": "call_9b2e7f6894a4f9aa12d7cd1fde04aff4_0",
+          "name": "get_weather",
+          "arguments": "{\"city\":\"Tokyo\"}"
+        }
+      },
+      "finish_reason": "tool_calls",
+      "leaks": []
+    },
+    "E_anthropic": {
+      "pass": true,
+      "tool_name": "get_weather",
+      "tool_input": {
+        "city": "Tokyo"
+      },
+      "turn2_snippet": "The current temperature in Tokyo is 18\u00b0C with clear conditions.",
+      "leaks": []
+    },
+    "F1_multiturn_think": {
+      "pass": true,
+      "turns": 4,
+      "calls": [
+        "lookup_user",
+        "get_order",
+        "issue_refund"
+      ],
+      "has_confirmation": true,
+      "bad_finish_reason": false,
+      "leaks": [],
+      "final_snippet": "Done! Here's a summary:\n\n- **Customer:** alice (USR-42)\n- **Order:** ORD-9042 \u2014 Mechanical Keyboard, $149.50, status: damaged\n- **Refund issued:** $149.50 (full amount)\n- **Confirmation code:** `REF-778899` (status: appr"
+    },
+    "F2_streaming_think": {
+      "pass": true,
+      "n_chunks": 25,
+      "assembled": {
+        "0": {
+          "id": "call_88c1e2d205698408221c6e2de156376e_0",
+          "name": "get_weather",
+          "arguments": "{\"city\":\"Tokyo\"}"
+        }
+      },
+      "finish_reason": "tool_calls",
+      "leaks": []
+    }
+  },
+  "summary": {
+    "passed": 7,
+    "total": 7
+  }
+}

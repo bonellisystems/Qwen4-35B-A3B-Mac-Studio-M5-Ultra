@@ -1,0 +1,468 @@
+{
+  "name": "sushi192-bf16-loop_t2_mtp",
+  "url": "http://127.0.0.1:8895",
+  "model": "Qwen--Qwen4-35B-A3B",
+  "timestamp": "2026-12-06T11:33:17",
+  "gpu_idle": {
+    "vram_used_mib": 1728,
+    "vram_alloc_mib": 1798,
+    "swap_used_mib": 0.2,
+    "backend": "apple-metal"
+  },
+  "suites": {
+    "code": {
+      "passed": 6,
+      "total": 8,
+      "items": [
+        {
+          "id": "code_intervals",
+          "pass": true,
+          "detail": "PASS",
+          "elapsed_s": 3.6876
+        },
+        {
+          "id": "code_lru",
+          "pass": true,
+          "detail": "PASS",
+          "elapsed_s": 4.0368
+        },
+        {
+          "id": "code_expr",
+          "pass": false,
+          "detail": "    assert eval_expr(\"3 + 2 * 2\") == 7 |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^ | AssertionError",
+          "elapsed_s": 10.9009
+        },
+        {
+          "id": "code_topo",
+          "pass": true,
+          "detail": "PASS",
+          "elapsed_s": 4.0678
+        },
+        {
+          "id": "code_sliding_min",
+          "pass": true,
+          "detail": "PASS",
+          "elapsed_s": 3.7748
+        },
+        {
+          "id": "code_nested_diff",
+          "pass": true,
+          "detail": "PASS",
+          "elapsed_s": 8.5207
+        },
+        {
+          "id": "code_brackets_strings",
+          "pass": false,
+          "detail": "    if stack.pop() != expected[c]: |                       ~~~~~~~~^^^ | KeyError: '}'",
+          "elapsed_s": 4.8384
+        },
+        {
+          "id": "code_k_stops",
+          "pass": true,
+          "detail": "PASS",
+          "elapsed_s": 3.675
+        }
+      ]
+    },
+    "math": {
+      "passed": 9,
+      "total": 10,
+      "items": [
+        {
+          "id": "math_mod_pow",
+          "pass": true,
+          "expected": "4",
+          "got": "4",
+          "elapsed_s": 9.2485
+        },
+        {
+          "id": "math_catchup",
+          "pass": true,
+          "expected": "120",
+          "got": "120",
+          "elapsed_s": 2.2899
+        },
+        {
+          "id": "math_derangements",
+          "pass": true,
+          "expected": "44",
+          "got": "44",
+          "elapsed_s": 7.5304
+        },
+        {
+          "id": "math_bayes",
+          "pass": true,
+          "expected": "19/117",
+          "got": "19/117",
+          "elapsed_s": 5.3571
+        },
+        {
+          "id": "math_vram_kv",
+          "pass": true,
+          "expected": "2635",
+          "got": "2635",
+          "elapsed_s": 3.6978
+        },
+        {
+          "id": "math_stars_bars",
+          "pass": true,
+          "expected": "220",
+          "got": "220",
+          "elapsed_s": 4.948
+        },
+        {
+          "id": "math_grid_blocked",
+          "pass": true,
+          "expected": "34",
+          "got": "34",
+          "elapsed_s": 2.0225
+        },
+        {
+          "id": "math_recurrence",
+          "pass": true,
+          "expected": "1640",
+          "got": "1640",
+          "elapsed_s": 3.3178
+        },
+        {
+          "id": "math_crt",
+          "pass": true,
+          "expected": "53",
+          "got": "53",
+          "elapsed_s": 7.5815
+        },
+        {
+          "id": "math_expected_rolls",
+          "pass": false,
+          "expected": "42",
+          "got": "1",
+          "elapsed_s": 18.9395
+        }
+      ]
+    },
+    "mcq": {
+      "passed": 12,
+      "total": 12,
+      "items": [
+        {
+          "id": "mcq_raft",
+          "pass": true,
+          "expected": "B",
+          "got": "B",
+          "raw": "B"
+        },
+        {
+          "id": "mcq_mvcc_skew",
+          "pass": true,
+          "expected": "C",
+          "got": "C",
+          "raw": "C"
+        },
+        {
+          "id": "mcq_aes_gcm",
+          "pass": true,
+          "expected": "C",
+          "got": "C",
+          "raw": "C"
+        },
+        {
+          "id": "mcq_cuda_warp",
+          "pass": true,
+          "expected": "B",
+          "got": "B",
+          "raw": "#B\n\nWith `__shfl_xor_sync`, each step ex"
+        },
+        {
+          "id": "mcq_mem_order",
+          "pass": true,
+          "expected": "C",
+          "got": "C",
+          "raw": "C"
+        },
+        {
+          "id": "mcq_ssa_phi",
+          "pass": true,
+          "expected": "B",
+          "got": "B",
+          "raw": "B"
+        },
+        {
+          "id": "mcq_svd",
+          "pass": true,
+          "expected": "C",
+          "got": "C",
+          "raw": "C"
+        },
+        {
+          "id": "mcq_kl",
+          "pass": true,
+          "expected": "C",
+          "got": "C",
+          "raw": "C"
+        },
+        {
+          "id": "mcq_carnot",
+          "pass": true,
+          "expected": "B",
+          "got": "B",
+          "raw": "B"
+        },
+        {
+          "id": "mcq_fibheap",
+          "pass": true,
+          "expected": "B",
+          "got": "B",
+          "raw": "B"
+        },
+        {
+          "id": "mcq_nvfp4",
+          "pass": true,
+          "expected": "A",
+          "got": "A",
+          "raw": "**A**"
+        },
+        {
+          "id": "mcq_bdp",
+          "pass": true,
+          "expected": "C",
+          "got": "C",
+          "raw": "C\n\n**BDP = Bandwidth \u00d7 RTT = 10 G"
+        }
+      ]
+    },
+    "instruction_following": {
+      "passed": 7,
+      "total": 8,
+      "items": [
+        {
+          "id": "if_json_sorted",
+          "pass": true,
+          "detail": "ok",
+          "raw_preview": "[{\"engine\":\"FLAC\",\"score\":100,\"lossless\":true},{\"engine\":\"ALAC\",\"score\":98,\"lossless\":true},{\"engine\":\"WAV\",\"score\":95,\"lossless\":true},{\"engine\":\"MP3\",\"score\":"
+        },
+        {
+          "id": "if_acrostic",
+          "pass": true,
+          "detail": "ok",
+          "raw_preview": "Quietly the morning mist rolled in\nWaves crashed against the rocky shore\nEvery bird was singing at dawn\nNature painted the valley green\n4 seasons pass in the bl"
+        },
+        {
+          "id": "if_bullets",
+          "pass": true,
+          "detail": "ok",
+          "raw_preview": "- The new GPU architecture promises massive performance gains\n- Blackwell chips will redefine what's possible in AI training\n- Cloud providers are racing to dep"
+        },
+        {
+          "id": "if_csv",
+          "pass": true,
+          "detail": "ok",
+          "raw_preview": "name,tokens,vram_mb\nAlphaNet-7B,32000,14336\nBetaLM-13B,65000,26624\nGammaGPT-3B,18000,7168\nTOTAL,115000,48128"
+        },
+        {
+          "id": "if_extract_json",
+          "pass": true,
+          "detail": "ok",
+          "raw_preview": "```json\n{\n  \"email\": \"m.tanaka@apex-robotics.io\",\n  \"order_id\": \"ORD-88412\",\n  \"date\": \"2026-11-19\",\n  \"amount_usd\": 1429.50,\n  \"urgent\": true\n}\n```"
+        },
+        {
+          "id": "if_reverse",
+          "pass": true,
+          "detail": "ok",
+          "raw_preview": "gpus consumer on fast runs qwen4"
+        },
+        {
+          "id": "if_table",
+          "pass": true,
+          "detail": "ok",
+          "raw_preview": "| Format | Bits | Use Case |\n|--------|------|----------|\n| FP16   | 16   | General-purpose training and inference with high precision |\n| INT8   | 8    | Quant"
+        },
+        {
+          "id": "if_two_sentences",
+          "pass": false,
+          "detail": "did not match exactly 2 sentences (? then !): 'Did you forget to reset the router before climbing that tangled trellis in the garden?'",
+          "raw_preview": "Did you forget to reset the router before climbing that tangled trellis in the garden?"
+        }
+      ]
+    },
+    "tools": {
+      "passed": 6,
+      "total": 6,
+      "items": [
+        {
+          "id": "tool_weather",
+          "pass": true,
+          "detail": "fn=get_weather args={'city': 'Tokyo', 'unit': 'celsius'}"
+        },
+        {
+          "id": "tool_currency",
+          "pass": true,
+          "detail": "fn=convert_currency args={'amount': 250.5, 'from_currency': 'USD', 'to_currency': 'JPY'}"
+        },
+        {
+          "id": "tool_gpu",
+          "pass": true,
+          "detail": "fn=query_gpu_vram args={'gpu_index': 0, 'unit': 'mib'}"
+        },
+        {
+          "id": "tool_meeting",
+          "pass": true,
+          "detail": "fn=schedule_meeting args={'title': 'Architecture Review', 'attendees': ['alice@co.com', 'bob@co.com'], 'duration_min': 45}"
+        },
+        {
+          "id": "tool_abstain_math",
+          "pass": true,
+          "detail": "calls=0 text='144 divided by 12 is **12**.'"
+        },
+        {
+          "id": "tool_abstain_concept",
+          "pass": true,
+          "detail": "calls=0 text='HTTP status code 404 means that the server was able to communicate with the clie'"
+        }
+      ]
+    },
+    "vision": {
+      "passed": 1,
+      "total": 1,
+      "item": {
+        "pass": true,
+        "elapsed_s": 1.7958,
+        "text": "Based on the image provided, here are the descriptions of the elements:\n\n- **Circle:** The circle is red.\n- **Square:** The square is blue.\n- **Number:** The two-digit number at the bottom is 47.",
+        "gpu_after": {
+          "vram_used_mib": 74952,
+          "vram_alloc_mib": 75163,
+          "swap_used_mib": 0.2,
+          "backend": "apple-metal"
+        }
+      }
+    },
+    "multi_needle": {
+      "passed": 6,
+      "total": 6,
+      "items": [
+        {
+          "id": "ctx16k",
+          "prompt_tokens": 26891,
+          "ttft_s": 19.4343,
+          "client_prefill_tps": 1383.69,
+          "server_prefill_tps": 1384.0,
+          "hits": {
+            "alpha": true,
+            "beta": true,
+            "gamma": true
+          },
+          "passed": 3,
+          "total": 3,
+          "vram_mib": 76371,
+          "power_w": null,
+          "reply": "{\"alpha\": \"ALPHA-1260-1947\", \"beta\": \"BETA-D9C5-5823\", \"gamma\": \"GAMMA-019C-9061\"}"
+        },
+        {
+          "id": "ctx48k",
+          "prompt_tokens": 80360,
+          "ttft_s": 59.1604,
+          "client_prefill_tps": 1358.34,
+          "server_prefill_tps": 1360.93,
+          "hits": {
+            "alpha": true,
+            "beta": true,
+            "gamma": true
+          },
+          "passed": 3,
+          "total": 3,
+          "vram_mib": 79849,
+          "power_w": null,
+          "reply": "{\"alpha\": \"ALPHA-725A-1947\", \"beta\": \"BETA-0D3D-5823\", \"gamma\": \"GAMMA-5495-9061\"}"
+        }
+      ]
+    }
+  },
+  "speed": {
+    "code_512": {
+      "prompt_tokens": 64,
+      "completion_tokens": 512,
+      "ttft_s": 0.6436,
+      "gen_s": 9.551,
+      "total_s": 10.1946,
+      "client_decode_tps": 53.5,
+      "client_prefill_tps": 99.44,
+      "server_decode_tps": 53.68,
+      "server_prefill_tps": 200.15,
+      "reasoning_chars": 0,
+      "gpu_after": {
+        "vram_used_mib": 79111,
+        "vram_alloc_mib": 79309,
+        "swap_used_mib": 0.2,
+        "backend": "apple-metal"
+      }
+    },
+    "prose_512": {
+      "prompt_tokens": 70,
+      "completion_tokens": 512,
+      "ttft_s": 0.3232,
+      "gen_s": 11.055,
+      "total_s": 11.3782,
+      "client_decode_tps": 46.22,
+      "client_prefill_tps": 216.58,
+      "server_decode_tps": 46.56,
+      "server_prefill_tps": 217.11,
+      "reasoning_chars": 0,
+      "gpu_after": {
+        "vram_used_mib": 79002,
+        "vram_alloc_mib": 79216,
+        "swap_used_mib": 0.2,
+        "backend": "apple-metal"
+      }
+    },
+    "json_512": {
+      "prompt_tokens": 82,
+      "completion_tokens": 512,
+      "ttft_s": 0.3868,
+      "gen_s": 8.4627,
+      "total_s": 8.8494,
+      "client_decode_tps": 60.38,
+      "client_prefill_tps": 212.01,
+      "server_decode_tps": 60.55,
+      "server_prefill_tps": 245.1,
+      "reasoning_chars": 0,
+      "gpu_after": {
+        "vram_used_mib": 78999,
+        "vram_alloc_mib": 79214,
+        "swap_used_mib": 0.2,
+        "backend": "apple-metal"
+      }
+    },
+    "thinking_768": {
+      "prompt_tokens": 74,
+      "completion_tokens": 768,
+      "ttft_s": 0.3297,
+      "gen_s": 16.0454,
+      "total_s": 16.3751,
+      "client_decode_tps": 47.8,
+      "client_prefill_tps": 224.44,
+      "server_decode_tps": 48.05,
+      "server_prefill_tps": 225.01,
+      "reasoning_chars": 2393,
+      "gpu_after": {
+        "vram_used_mib": 79001,
+        "vram_alloc_mib": 79216,
+        "swap_used_mib": 0.2,
+        "backend": "apple-metal"
+      }
+    }
+  },
+  "summary": {
+    "intel_passed": 47,
+    "intel_total": 51,
+    "intel_pct": 92.16,
+    "by_suite": {
+      "code": "6/8",
+      "math": "9/10",
+      "mcq": "12/12",
+      "instruction_following": "7/8",
+      "tools": "6/6",
+      "vision": "1/1",
+      "multi_needle": "6/6"
+    },
+    "wall_s": 315.8
+  }
+}

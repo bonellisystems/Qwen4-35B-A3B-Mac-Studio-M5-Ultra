@@ -1,0 +1,25 @@
+{
+  "tests": {
+    "refusal_without_opt_in": {
+      "rc": 2,
+      "pass": true,
+      "output": "[\n  {\n    \"tier\": 1,\n    \"status\": \"ok\",\n    \"downtime_s\": 0.0,\n    \"promoted\": true,\n    \"episodes_consolidated\": 0,\n    \"hot_prefixes\": 0,\n    \"prefixes_prewarmed\": 0\n  },\n  {\n    \"tier\": 2,\n    \"status\": \"ok\",\n    \"downtime_s\": 0.0,\n    \"promoted\": true,\n    \"pinned_prefixes\": 0,\n    \"router_reloaded\": true,\n    \"canary_tps\": 416.7,\n    \"vram_gib\": 115.96,\n    \"swap_mib\": 0.2\n  },\n  {\n    \"tier\": 3,\n    \"status\": \"refused_opt_in_required\",\n    \"downtime_s\": 0.0,\n    \"promoted\": false,\n    \"reason\": \"Requires BOTH tier3_opt_in = true in dreaming.toml AND --accept-downtime-window\"\n  }\n]\nRepor"
+    },
+    "live_51_of_51_promotion": {
+      "rc": 0,
+      "pass": true,
+      "active_symlink_created": true,
+      "output": "[\n  {\n    \"tier\": 1,\n    \"status\": \"ok\",\n    \"downtime_s\": 0.0,\n    \"promoted\": true,\n    \"episodes_consolidated\": 0,\n    \"hot_prefixes\": 0,\n    \"prefixes_prewarmed\": 0\n  },\n  {\n    \"tier\": 2,\n    \"status\": \"ok\",\n    \"downtime_s\": 0.0,\n    \"promoted\": true,\n    \"pinned_prefixes\": 0,\n    \"router_reloaded\": true,\n    \"canary_tps\": 439.0,\n    \"vram_gib\": 116.4,\n    \"swap_mib\": 0.2\n  },\n  {\n    \"tier\": 3,\n    \"status\": \"promoted\",\n    \"downtime_s\": 0.0,\n    \"promoted\": true,\n    \"gate\": \"51/51 (100.0% PASS)\",\n    \"active\": \"<tmp_verify_dir>/dream_state/adapters/promoted_20261206_235249\",\n    \"base_weights_modified\": false\n  }\n]\nReport: <tmp_verify_dir>/dream_state/reports/dream_2026-12-06_235423.md",
+      "stderr": ""
+    },
+    "forced_regression_rejection_and_rollback": {
+      "rc": 0,
+      "pass": true,
+      "rejected_archived": true,
+      "active_symlink_preserved": true,
+      "output": "[\n  {\n    \"tier\": 1,\n    \"status\": \"ok\",\n    \"downtime_s\": 0.0,\n    \"promoted\": true,\n    \"episodes_consolidated\": 0,\n    \"hot_prefixes\": 0,\n    \"prefixes_prewarmed\": 0\n  },\n  {\n    \"tier\": 2,\n    \"status\": \"ok\",\n    \"downtime_s\": 0.0,\n    \"promoted\": true,\n    \"pinned_prefixes\": 0,\n    \"router_reloaded\": true,\n    \"canary_tps\": 434.2,\n    \"vram_gib\": 128.62,\n    \"swap_mib\": 0.2\n  },\n  {\n    \"tier\": 3,\n    \"status\": \"rejected_and_rolled_back\",\n    \"downtime_s\": 0.0,\n    \"promoted\": false,\n    \"gate\": \"48/51 < 51/51\",\n    \"archived_to\": \"<tmp_verify_dir>/dream_state/adapters/rejected_20261206_235424\",\n    \"base_weights_modified\": false\n  }\n]\nReport: <tmp_verify_dir>/dream_state/reports/dream_2026-12-06_235523.md",
+      "stderr": ""
+    }
+  },
+  "all_passed": true
+}

@@ -1,0 +1,29 @@
+# Nighttime Dreaming configuration for Qwen4-35B-A3B on Apple Mac Studio M5 Ultra (512 GiB)
+
+[general]
+tier = 2                  # Default: Tier 2 (Tier 1 memory/pre-warm + Tier 2 calibration/canary, 0 ms downtime)
+tier3_opt_in = false      # Tier 3 requires BOTH tier3_opt_in = true AND --accept-downtime-window
+schedule_hour = 2
+schedule_minute = 30
+idle_min_seconds = 300
+
+[endpoints]
+router_url = "http://127.0.0.1:8895"
+base_urls = ["http://127.0.0.1:8896"]
+loop_t2_url = "http://127.0.0.1:8897"
+model_name = "qwen4-35b-a3b"
+loop_model_name = "qwen4-35b-a3b-loop"
+
+[paths]
+state_dir = "~/qwen4-m5/dream_state"
+traces_dir = "~/qwen4-m5/dream_state/traces"
+memory_dir = "~/qwen4-m5/dream_state/memory"
+reports_dir = "~/qwen4-m5/dream_state/reports"
+adapters_dir = "~/qwen4-m5/dream_state/adapters"
+thermal_bin = "~/openllms-bench/thermal/macos_apple_silicon/sensors"
+
+[gates]
+min_speed_tps = 120.0
+min_intel_pass = 51       # 51 / 51 (100.0%) strict intelligence gate for Tier 3 promotion
+min_intel_total = 51
+max_swap_mib = 64.0
