@@ -1,0 +1,74 @@
+[
+  {
+    "slug": "bf16_orig_d1",
+    "ready": false,
+    "error": "error: cannot prepare ~/models/qwen4/Qwen--Qwen4-35B-A3B: this model requires an MLX checkpoint (affine 2, 3, 4, 5, 6 or 8 bits in groups of 32, 64 or 128, mxfp4, mxfp8 or nvfp4), an NVFP4 or FP8 checkpoint of Model Optimizer or compressed-tensors, or a supported GGUF\n"
+  },
+  {
+    "slug": "bf16_wauto_d1",
+    "ready": false,
+    "error": "error: cannot prepare ~/models/qwen4/Qwen--Qwen4-35B-A3B: this model requires an MLX checkpoint (affine 2, 3, 4, 5, 6 or 8 bits in groups of 32, 64 or 128, mxfp4, mxfp8 or nvfp4), an NVFP4 or FP8 checkpoint of Model Optimizer or compressed-tensors, or a supported GGUF\n"
+  },
+  {
+    "slug": "duckets_actauto_vall_d1",
+    "ready": true,
+    "nothink": {
+      "score": "48/51",
+      "code": 349.28,
+      "json": 376.1,
+      "think_spd": 275.59,
+      "pp27k": 7932.91,
+      "pp80k": 7464.34,
+      "vram_mib": 67876
+    },
+    "think": {
+      "score": "51/51",
+      "by_suite": {
+        "code": "8/8",
+        "math": "10/10",
+        "mcq": "12/12",
+        "instruction_following": "8/8",
+        "tools": "6/6",
+        "vision": "1/1",
+        "multi_needle": "6/6"
+      },
+      "code": 351.67,
+      "json": 364.18,
+      "think_spd": 300.94,
+      "pp27k": 7935.48,
+      "pp80k": 7447.56,
+      "vram_mib": 76644
+    }
+  },
+  {
+    "slug": "duckets_actauto_vauto_d1",
+    "ready": true,
+    "nothink": {
+      "score": "47/51",
+      "code": 343.88,
+      "json": 358.37,
+      "think_spd": 311.2,
+      "pp27k": 7925.15,
+      "pp80k": 7460.83,
+      "vram_mib": 67812
+    },
+    "think": {
+      "score": "49/51",
+      "by_suite": {
+        "code": "6/8",
+        "math": "10/10",
+        "mcq": "12/12",
+        "instruction_following": "8/8",
+        "tools": "6/6",
+        "vision": "1/1",
+        "multi_needle": "6/6"
+      },
+      "code": 324.03,
+      "json": 368.09,
+      "think_spd": 267.5,
+      "pp27k": 7926.85,
+      "pp80k": 7434.79,
+      "vram_mib": 76580
+    }
+  }
+]

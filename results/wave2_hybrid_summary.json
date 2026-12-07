@@ -1,0 +1,66 @@
+{
+  "hybrid_ok": true,
+  "d1": {
+    "mem": {
+      "vram_used_gib": 61.04,
+      "vram_alloc_gib": 61.11,
+      "swap_used_mib": 0.2
+    },
+    "nothink": {
+      "score": "49/51",
+      "by_suite": {
+        "code": "7/8",
+        "math": "10/10",
+        "mcq": "12/12",
+        "instruction_following": "7/8",
+        "tools": "6/6",
+        "vision": "1/1",
+        "multi_needle": "6/6"
+      },
+      "code": 289.67,
+      "json": 300.84,
+      "think_spd": 250.65,
+      "pp27k": 7958.67
+    },
+    "think": {
+      "score": "50/51",
+      "by_suite": {
+        "code": "7/8",
+        "math": "10/10",
+        "mcq": "12/12",
+        "instruction_following": "8/8",
+        "tools": "6/6",
+        "vision": "1/1",
+        "multi_needle": "6/6"
+      },
+      "code": 282.72,
+      "json": 303.87,
+      "think_spd": 211.34,
+      "pp27k": 7953.03
+    },
+    "tool_audit_rc": 0
+  },
+  "loop_t3": {
+    "mem": {
+      "vram_used_gib": 61.85,
+      "vram_alloc_gib": 61.92,
+      "swap_used_mib": 0.2
+    },
+    "think": {
+      "score": "51/51",
+      "by_suite": {
+        "code": "8/8",
+        "math": "10/10",
+        "mcq": "12/12",
+        "instruction_following": "8/8",
+        "tools": "6/6",
+        "vision": "1/1",
+        "multi_needle": "6/6"
+      },
+      "code": 166.06,
+      "json": 179.5,
+      "think_spd": 130.58,
+      "pp27k": 4261.49
+    }
+  }
+}

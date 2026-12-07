@@ -1,0 +1,97 @@
+{
+  "schema": "openllms-iq-standard/1.0",
+  "id": "mac-studio-m5-ultra-qwen4-35b-a3b-max-bestof3-humaneval-t1",
+  "machine_id": "mac-studio-m5-ultra",
+  "date": "2026-12-07",
+  "started_at": "2026-12-07T08:12:24Z",
+  "finished_at": "2026-12-07T08:23:36Z",
+  "tier": 1,
+  "seed": 20261202,
+  "model": "qwen4-35b-a3b-max",
+  "label": "qwen4-35b-a3b-max-bestof3-humaneval",
+  "pack": "Duckets MXFP8 d=1 + Router Parallel Best-of-3 Consensus (xhigh)",
+  "engine": "Splash 1.7.7 (2x Co-Resident + qwen4_m5_router)",
+  "effort": "xhigh",
+  "harness": "inspect_ai 0.3.294 + inspect_evals 0.30.0",
+  "serving_config": {
+    "concurrency": 5,
+    "temperature": "server-default",
+    "top_p": "server-default",
+    "max_tokens": 20480
+  },
+  "summary": {
+    "composite_index": 97.56,
+    "n_pillars": 1,
+    "n_samples": 164,
+    "humaneval_rush_score_pct": 97.56,
+    "humaneval_rush_wall_s": 671.0,
+    "humaneval_rush_tps": 305.5,
+    "wall_clock_s": 671.69,
+    "overall_comp_tps": 305.2,
+    "prompt_tokens": 143364,
+    "completion_tokens": 204976,
+    "reasoning_tokens": 167947,
+    "avg_completion_tokens": 1249.9,
+    "total_tokens": 368788,
+    "dsml_leaks": 0,
+    "dsml_leak_rate_pct": 0.0,
+    "empty_replies": 0,
+    "truncations": 0,
+    "token_limit_kills": 0,
+    "sample_errors": 0
+  },
+  "pillars": {
+    "humaneval_rush": {
+      "pillar": "Coding + Rush",
+      "score_pct": 97.56,
+      "n": 164,
+      "wall_clock_s": 671.0,
+      "components": [
+        "humaneval_rush"
+      ]
+    }
+  },
+  "benchmarks": [
+    {
+      "id": "humaneval_rush",
+      "pillar": "Coding + Rush",
+      "pillar_group": "humaneval_rush",
+      "name": "HumanEval-164 Rush",
+      "status": "success",
+      "n_target": 164,
+      "n_scored": 164,
+      "score_pct": 97.56,
+      "stderr_pct": 1.21,
+      "wall_clock_s": 671.0,
+      "agg_completion_tps": 305.5,
+      "prompt_tokens": 143364,
+      "completion_tokens": 204976,
+      "reasoning_tokens": 167947,
+      "avg_completion_tokens": 1249.9,
+      "total_tokens": 368788,
+      "dsml_leaks": 0,
+      "empty_replies": 0,
+      "truncations": 0,
+      "token_limit_kills": 0,
+      "sample_errors": 0,
+      "metrics": {
+        "accuracy": 97.56,
+        "verify.accuracy": 97.56,
+        "stderr": 1.21,
+        "verify.stderr": 1.21
+      }
+    }
+  ],
+  "truncation_forensics": {
+    "humaneval_rush": {
+      "non_truncated_n": 164,
+      "non_truncated_correct": 160,
+      "non_truncated_pct": 97.56,
+      "truncated_n": 0,
+      "truncated_correct": 0,
+      "server_truncations": 0,
+      "harness_token_limit_kills": 0
+    }
+  },
+  "notes": ""
+}

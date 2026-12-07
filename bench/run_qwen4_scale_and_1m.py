@@ -74,7 +74,7 @@ def query_mem() -> dict:
     return info
 
 
-def splash_cmd(port: int, max_conc: int = 8) -> list[str]:
+def splash_cmd(port: int, max_conc: int = 8, max_mem: str = "140G") -> list[str]:
     return [
         "splash", "serve",
         "--model", "Duckets/Qwen4-35B-A3B-Splash-8bit",
@@ -85,6 +85,7 @@ def splash_cmd(port: int, max_conc: int = 8) -> list[str]:
         "--weights", "original", "--kv-format", "bf16", "--state-format", "fp32",
         "--cached-states", "exact", "--activations", "bf16",
         "--ple-memory", "off", "--expert-memory", "off",
+        "--max-memory", max_mem,
         "--max-context", "1048576", "--verify-rows", "all",
         "--max-concurrent-requests", str(max_conc),
         "--queue-size", "128", "--idle-release", "off",

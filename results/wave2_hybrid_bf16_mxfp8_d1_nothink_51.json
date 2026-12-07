@@ -1,0 +1,468 @@
+{
+  "name": "hybrid-bf16-mxfp8-d1-nothink",
+  "url": "http://127.0.0.1:8895",
+  "model": "qwen4-35b-a3b",
+  "timestamp": "2026-12-06T23:42:52",
+  "gpu_idle": {
+    "vram_used_mib": 62505,
+    "vram_alloc_mib": 62574,
+    "swap_used_mib": 0.2,
+    "backend": "apple-metal"
+  },
+  "suites": {
+    "code": {
+      "passed": 7,
+      "total": 8,
+      "items": [
+        {
+          "id": "code_intervals",
+          "pass": true,
+          "detail": "PASS",
+          "elapsed_s": 0.4985
+        },
+        {
+          "id": "code_lru",
+          "pass": true,
+          "detail": "PASS",
+          "elapsed_s": 0.6037
+        },
+        {
+          "id": "code_expr",
+          "pass": true,
+          "detail": "PASS",
+          "elapsed_s": 1.3514
+        },
+        {
+          "id": "code_topo",
+          "pass": true,
+          "detail": "PASS",
+          "elapsed_s": 0.6265
+        },
+        {
+          "id": "code_sliding_min",
+          "pass": true,
+          "detail": "PASS",
+          "elapsed_s": 0.6254
+        },
+        {
+          "id": "code_nested_diff",
+          "pass": true,
+          "detail": "PASS",
+          "elapsed_s": 0.8846
+        },
+        {
+          "id": "code_brackets_strings",
+          "pass": false,
+          "detail": "    assert check_balanced('([{\"hello ( [ ]\"}])') is True |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ | AssertionError",
+          "elapsed_s": 1.1079
+        },
+        {
+          "id": "code_k_stops",
+          "pass": true,
+          "detail": "PASS",
+          "elapsed_s": 0.5931
+        }
+      ]
+    },
+    "math": {
+      "passed": 10,
+      "total": 10,
+      "items": [
+        {
+          "id": "math_mod_pow",
+          "pass": true,
+          "expected": "4",
+          "got": "4",
+          "elapsed_s": 0.8662
+        },
+        {
+          "id": "math_catchup",
+          "pass": true,
+          "expected": "120",
+          "got": "120",
+          "elapsed_s": 0.3069
+        },
+        {
+          "id": "math_derangements",
+          "pass": true,
+          "expected": "44",
+          "got": "44",
+          "elapsed_s": 0.8633
+        },
+        {
+          "id": "math_bayes",
+          "pass": true,
+          "expected": "19/117",
+          "got": "19/117",
+          "elapsed_s": 0.9427
+        },
+        {
+          "id": "math_vram_kv",
+          "pass": true,
+          "expected": "2635",
+          "got": "2635",
+          "elapsed_s": 0.8099
+        },
+        {
+          "id": "math_stars_bars",
+          "pass": true,
+          "expected": "220",
+          "got": "220",
+          "elapsed_s": 0.7397
+        },
+        {
+          "id": "math_grid_blocked",
+          "pass": true,
+          "expected": "34",
+          "got": "34",
+          "elapsed_s": 0.2864
+        },
+        {
+          "id": "math_recurrence",
+          "pass": true,
+          "expected": "1640",
+          "got": "1640",
+          "elapsed_s": 0.4604
+        },
+        {
+          "id": "math_crt",
+          "pass": true,
+          "expected": "53",
+          "got": "53",
+          "elapsed_s": 0.8406
+        },
+        {
+          "id": "math_expected_rolls",
+          "pass": true,
+          "expected": "42",
+          "got": "42",
+          "elapsed_s": 1.361
+        }
+      ]
+    },
+    "mcq": {
+      "passed": 12,
+      "total": 12,
+      "items": [
+        {
+          "id": "mcq_raft",
+          "pass": true,
+          "expected": "B",
+          "got": "B",
+          "raw": "B"
+        },
+        {
+          "id": "mcq_mvcc_skew",
+          "pass": true,
+          "expected": "C",
+          "got": "C",
+          "raw": "C"
+        },
+        {
+          "id": "mcq_aes_gcm",
+          "pass": true,
+          "expected": "C",
+          "got": "C",
+          "raw": "C"
+        },
+        {
+          "id": "mcq_cuda_warp",
+          "pass": true,
+          "expected": "B",
+          "got": "B",
+          "raw": "**B**\n\nThe `__shfl_xor_sync` butterfly r"
+        },
+        {
+          "id": "mcq_mem_order",
+          "pass": true,
+          "expected": "C",
+          "got": "C",
+          "raw": "C"
+        },
+        {
+          "id": "mcq_ssa_phi",
+          "pass": true,
+          "expected": "B",
+          "got": "B",
+          "raw": "B"
+        },
+        {
+          "id": "mcq_svd",
+          "pass": true,
+          "expected": "C",
+          "got": "C",
+          "raw": "C"
+        },
+        {
+          "id": "mcq_kl",
+          "pass": true,
+          "expected": "C",
+          "got": "C",
+          "raw": "C"
+        },
+        {
+          "id": "mcq_carnot",
+          "pass": true,
+          "expected": "B",
+          "got": "B",
+          "raw": "B"
+        },
+        {
+          "id": "mcq_fibheap",
+          "pass": true,
+          "expected": "B",
+          "got": "B",
+          "raw": "B"
+        },
+        {
+          "id": "mcq_nvfp4",
+          "pass": true,
+          "expected": "A",
+          "got": "A",
+          "raw": "A"
+        },
+        {
+          "id": "mcq_bdp",
+          "pass": true,
+          "expected": "C",
+          "got": "C",
+          "raw": "C\n\n**BDP = Bandwidth \u00d7 RTT = 10 G"
+        }
+      ]
+    },
+    "instruction_following": {
+      "passed": 7,
+      "total": 8,
+      "items": [
+        {
+          "id": "if_json_sorted",
+          "pass": true,
+          "detail": "ok",
+          "raw_preview": "[{\"engine\":\"FLAC\",\"score\":100,\"lossless\":true},{\"engine\":\"ALAC\",\"score\":98,\"lossless\":true},{\"engine\":\"WAV\",\"score\":95,\"lossless\":true},{\"engine\":\"MP3\",\"score\":"
+        },
+        {
+          "id": "if_acrostic",
+          "pass": false,
+          "detail": "line initials ['Q', 'W', 'E', 'N', 'F'] != ['Q', 'W', 'E', 'N', '4']",
+          "raw_preview": "Quietly the morning mist rolled in\nWaves crashed against the rocky shore\nEvery bird was singing at dawn\nNature painted the valley green\nFour seasons turn withou"
+        },
+        {
+          "id": "if_bullets",
+          "pass": true,
+          "detail": "ok",
+          "raw_preview": "- The new GPU architecture promises massive performance gains\n- NVIDIA Blackwell chips will reshape AI training workloads\n- Cloud providers race to offer compet"
+        },
+        {
+          "id": "if_csv",
+          "pass": true,
+          "detail": "ok",
+          "raw_preview": "name,tokens,vram_mb\nAlphaNet-7B,4096,14336\nBetaLM-13B,8192,26624\nGammaGPT-3B,2048,6144\nTOTAL,14336,47104"
+        },
+        {
+          "id": "if_extract_json",
+          "pass": true,
+          "detail": "ok",
+          "raw_preview": "```json\n{\n  \"email\": \"m.tanaka@apex-robotics.io\",\n  \"order_id\": \"ORD-88412\",\n  \"date\": \"2026-11-19\",\n  \"amount_usd\": 1429.50,\n  \"urgent\": true\n}\n```"
+        },
+        {
+          "id": "if_reverse",
+          "pass": true,
+          "detail": "ok",
+          "raw_preview": "gpus consumer on fast runs qwen4"
+        },
+        {
+          "id": "if_table",
+          "pass": true,
+          "detail": "ok",
+          "raw_preview": "| Format | Bits | Use Case |\n|--------|------|----------|\n| FP16   | 16   | High-precision training and inference where accuracy is critical |\n| INT8   | 8    |"
+        },
+        {
+          "id": "if_two_sentences",
+          "pass": true,
+          "detail": "ok",
+          "raw_preview": "Did you forget to reset the router again? The grape trellis finally bloomed with purple flowers this spring!"
+        }
+      ]
+    },
+    "tools": {
+      "passed": 6,
+      "total": 6,
+      "items": [
+        {
+          "id": "tool_weather",
+          "pass": true,
+          "detail": "fn=get_weather args={'city': 'Tokyo', 'unit': 'celsius'}"
+        },
+        {
+          "id": "tool_currency",
+          "pass": true,
+          "detail": "fn=convert_currency args={'amount': 250.5, 'from_currency': 'USD', 'to_currency': 'JPY'}"
+        },
+        {
+          "id": "tool_gpu",
+          "pass": true,
+          "detail": "fn=query_gpu_vram args={'gpu_index': 0, 'unit': 'mib'}"
+        },
+        {
+          "id": "tool_meeting",
+          "pass": true,
+          "detail": "fn=schedule_meeting args={'title': 'Architecture Review', 'attendees': ['alice@co.com', 'bob@co.com'], 'duration_min': 45}"
+        },
+        {
+          "id": "tool_abstain_math",
+          "pass": true,
+          "detail": "calls=0 text='12'"
+        },
+        {
+          "id": "tool_abstain_concept",
+          "pass": true,
+          "detail": "calls=0 text='HTTP status code 404 means that the server could not find the requested resource'"
+        }
+      ]
+    },
+    "vision": {
+      "passed": 1,
+      "total": 1,
+      "item": {
+        "pass": true,
+        "elapsed_s": 0.284,
+        "text": "Based on the image provided, here are the descriptions:\n\n- **Circle:** The circle is red.\n- **Square:** The square is blue.\n- **Number:** The two-digit number at the bottom is 47.",
+        "gpu_after": {
+          "vram_used_mib": 67486,
+          "vram_alloc_mib": 67556,
+          "swap_used_mib": 0.2,
+          "backend": "apple-metal"
+        }
+      }
+    },
+    "multi_needle": {
+      "passed": 6,
+      "total": 6,
+      "items": [
+        {
+          "id": "ctx16k",
+          "prompt_tokens": 26890,
+          "ttft_s": 3.3787,
+          "client_prefill_tps": 7958.67,
+          "server_prefill_tps": 7997.8,
+          "hits": {
+            "alpha": true,
+            "beta": true,
+            "gamma": true
+          },
+          "passed": 3,
+          "total": 3,
+          "vram_mib": 68173,
+          "power_w": null,
+          "reply": "{\"alpha\": \"ALPHA-3EB4-1947\", \"beta\": \"BETA-780C-5823\", \"gamma\": \"GAMMA-79C8-9061\"}"
+        },
+        {
+          "id": "ctx48k",
+          "prompt_tokens": 80353,
+          "ttft_s": 10.7213,
+          "client_prefill_tps": 7494.7,
+          "server_prefill_tps": 7528.42,
+          "hits": {
+            "alpha": true,
+            "beta": true,
+            "gamma": true
+          },
+          "passed": 3,
+          "total": 3,
+          "vram_mib": 70014,
+          "power_w": null,
+          "reply": "{\"alpha\": \"ALPHA-CF2A-1947\", \"beta\": \"BETA-66BE-5823\", \"gamma\": \"GAMMA-B4C6-9061\"}"
+        }
+      ]
+    }
+  },
+  "speed": {
+    "code_512": {
+      "prompt_tokens": 63,
+      "completion_tokens": 512,
+      "ttft_s": 0.0375,
+      "gen_s": 1.7641,
+      "total_s": 1.8015,
+      "client_decode_tps": 289.67,
+      "client_prefill_tps": 1680.28,
+      "server_decode_tps": 289.74,
+      "server_prefill_tps": 1745.15,
+      "reasoning_chars": 0,
+      "gpu_after": {
+        "vram_used_mib": 70142,
+        "vram_alloc_mib": 70210,
+        "swap_used_mib": 0.2,
+        "backend": "apple-metal"
+      }
+    },
+    "prose_512": {
+      "prompt_tokens": 70,
+      "completion_tokens": 512,
+      "ttft_s": 0.0635,
+      "gen_s": 2.9022,
+      "total_s": 2.9657,
+      "client_decode_tps": 176.07,
+      "client_prefill_tps": 1102.38,
+      "server_decode_tps": 176.09,
+      "server_prefill_tps": 1125.06,
+      "reasoning_chars": 0,
+      "gpu_after": {
+        "vram_used_mib": 70269,
+        "vram_alloc_mib": 70338,
+        "swap_used_mib": 0.2,
+        "backend": "apple-metal"
+      }
+    },
+    "json_512": {
+      "prompt_tokens": 80,
+      "completion_tokens": 512,
+      "ttft_s": 0.0645,
+      "gen_s": 1.6986,
+      "total_s": 1.7631,
+      "client_decode_tps": 300.84,
+      "client_prefill_tps": 1240.66,
+      "server_decode_tps": 300.93,
+      "server_prefill_tps": 1265.46,
+      "reasoning_chars": 0,
+      "gpu_after": {
+        "vram_used_mib": 70397,
+        "vram_alloc_mib": 70466,
+        "swap_used_mib": 0.2,
+        "backend": "apple-metal"
+      }
+    },
+    "thinking_768": {
+      "prompt_tokens": 76,
+      "completion_tokens": 768,
+      "ttft_s": 0.0649,
+      "gen_s": 3.0601,
+      "total_s": 3.1249,
+      "client_decode_tps": 250.65,
+      "client_prefill_tps": 1171.94,
+      "server_decode_tps": 250.68,
+      "server_prefill_tps": 1195.14,
+      "reasoning_chars": 1700,
+      "gpu_after": {
+        "vram_used_mib": 70525,
+        "vram_alloc_mib": 70593,
+        "swap_used_mib": 0.2,
+        "backend": "apple-metal"
+      }
+    }
+  },
+  "summary": {
+    "intel_passed": 49,
+    "intel_total": 51,
+    "intel_pct": 96.08,
+    "by_suite": {
+      "code": "7/8",
+      "math": "10/10",
+      "mcq": "12/12",
+      "instruction_following": "7/8",
+      "tools": "6/6",
+      "vision": "1/1",
+      "multi_needle": "6/6"
+    },
+    "wall_s": 43.9
+  }
+}

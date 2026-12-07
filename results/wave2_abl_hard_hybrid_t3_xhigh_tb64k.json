@@ -1,0 +1,230 @@
+{
+  "schema": "openllms-iq-standard/1.0",
+  "id": "mac-studio-m5-ultra-hard_hybrid_t3_xhigh_tb64k-t1",
+  "machine_id": "mac-studio-m5-ultra",
+  "date": "2026-12-07",
+  "started_at": "2026-12-07T06:51:57Z",
+  "finished_at": "2026-12-07T08:11:09Z",
+  "tier": 1,
+  "seed": 20261202,
+  "model": "qwen4-35b-a3b",
+  "label": "hard_hybrid_t3_xhigh_tb64k",
+  "pack": "Hybrid BF16+MXFP8 Looped T=3 (72L, xhigh, tb=64K)",
+  "engine": "Splash 1.7.7 (Metal 4.1)",
+  "effort": "xhigh",
+  "harness": "inspect_ai 0.3.294 + inspect_evals 0.30.0",
+  "serving_config": {
+    "concurrency": 8,
+    "temperature": "server-default",
+    "top_p": "server-default",
+    "max_tokens": 73728
+  },
+  "summary": {
+    "composite_index": 86.15,
+    "n_pillars": 3,
+    "n_samples": 254,
+    "humaneval_rush_score_pct": 95.12,
+    "humaneval_rush_wall_s": 308.0,
+    "humaneval_rush_tps": 369.6,
+    "wall_clock_s": 4752.62,
+    "overall_comp_tps": 404.5,
+    "prompt_tokens": 61738,
+    "completion_tokens": 1922224,
+    "reasoning_tokens": 1799657,
+    "avg_completion_tokens": 7567.8,
+    "total_tokens": 2002362,
+    "dsml_leaks": 0,
+    "dsml_leak_rate_pct": 0.0,
+    "empty_replies": 0,
+    "truncations": 0,
+    "token_limit_kills": 0,
+    "sample_errors": 0
+  },
+  "pillars": {
+    "humaneval_rush": {
+      "pillar": "Coding + Rush",
+      "score_pct": 95.12,
+      "n": 164,
+      "wall_clock_s": 308.0,
+      "components": [
+        "humaneval_rush"
+      ]
+    },
+    "apps_competition": {
+      "pillar": "Hard Coding",
+      "score_pct": 66.67,
+      "n": 30,
+      "wall_clock_s": 4444.0,
+      "components": [
+        "apps_competition"
+      ]
+    },
+    "aime_25_26": {
+      "pillar": "Competition Math",
+      "score_pct": 96.67,
+      "n": 60,
+      "wall_clock_s": 3266.0,
+      "components": [
+        "aime2025",
+        "aime2026"
+      ]
+    }
+  },
+  "benchmarks": [
+    {
+      "id": "humaneval_rush",
+      "pillar": "Coding + Rush",
+      "pillar_group": "humaneval_rush",
+      "name": "HumanEval-164 Rush",
+      "status": "success",
+      "n_target": 164,
+      "n_scored": 164,
+      "score_pct": 95.12,
+      "stderr_pct": 1.69,
+      "wall_clock_s": 308.0,
+      "agg_completion_tps": 369.6,
+      "prompt_tokens": 26792,
+      "completion_tokens": 113826,
+      "reasoning_tokens": 75051,
+      "avg_completion_tokens": 694.1,
+      "total_tokens": 145642,
+      "dsml_leaks": 0,
+      "empty_replies": 0,
+      "truncations": 0,
+      "token_limit_kills": 0,
+      "sample_errors": 0,
+      "metrics": {
+        "accuracy": 95.12,
+        "verify.accuracy": 95.12,
+        "stderr": 1.69,
+        "verify.stderr": 1.69
+      }
+    },
+    {
+      "id": "apps_competition",
+      "pillar": "Hard Coding",
+      "pillar_group": "apps_competition",
+      "name": "APPS Competition (30)",
+      "status": "success",
+      "n_target": 30,
+      "n_scored": 30,
+      "score_pct": 66.67,
+      "stderr_pct": 8.75,
+      "wall_clock_s": 4444.0,
+      "agg_completion_tps": 258.2,
+      "prompt_tokens": 21006,
+      "completion_tokens": 1147258,
+      "reasoning_tokens": 1114746,
+      "avg_completion_tokens": 38241.9,
+      "total_tokens": 1179400,
+      "dsml_leaks": 0,
+      "empty_replies": 0,
+      "truncations": 0,
+      "token_limit_kills": 0,
+      "sample_errors": 0,
+      "metrics": {
+        "accuracy": 66.67,
+        "verify.accuracy": 66.67,
+        "stderr": 8.75,
+        "verify.stderr": 8.75
+      }
+    },
+    {
+      "id": "aime2025",
+      "pillar": "Competition Math",
+      "pillar_group": "aime_25_26",
+      "name": "AIME 2025 (30)",
+      "status": "success",
+      "n_target": 30,
+      "n_scored": 30,
+      "score_pct": 96.67,
+      "stderr_pct": 3.33,
+      "wall_clock_s": 3255.0,
+      "agg_completion_tps": 99.0,
+      "prompt_tokens": 7729,
+      "completion_tokens": 322335,
+      "reasoning_tokens": 296537,
+      "avg_completion_tokens": 10744.5,
+      "total_tokens": 331152,
+      "dsml_leaks": 0,
+      "empty_replies": 0,
+      "truncations": 0,
+      "token_limit_kills": 0,
+      "sample_errors": 0,
+      "metrics": {
+        "accuracy": 96.67,
+        "aime_scorer.accuracy": 96.67,
+        "stderr": 3.33,
+        "aime_scorer.stderr": 3.33
+      }
+    },
+    {
+      "id": "aime2026",
+      "pillar": "Competition Math",
+      "pillar_group": "aime_25_26",
+      "name": "AIME 2026 (30)",
+      "status": "success",
+      "n_target": 30,
+      "n_scored": 30,
+      "score_pct": 96.67,
+      "stderr_pct": 3.33,
+      "wall_clock_s": 3266.0,
+      "agg_completion_tps": 103.7,
+      "prompt_tokens": 6211,
+      "completion_tokens": 338805,
+      "reasoning_tokens": 313323,
+      "avg_completion_tokens": 11293.5,
+      "total_tokens": 346168,
+      "dsml_leaks": 0,
+      "empty_replies": 0,
+      "truncations": 0,
+      "token_limit_kills": 0,
+      "sample_errors": 0,
+      "metrics": {
+        "accuracy": 96.67,
+        "aime_scorer.accuracy": 96.67,
+        "stderr": 3.33,
+        "aime_scorer.stderr": 3.33
+      }
+    }
+  ],
+  "truncation_forensics": {
+    "humaneval_rush": {
+      "non_truncated_n": 164,
+      "non_truncated_correct": 156,
+      "non_truncated_pct": 95.12,
+      "truncated_n": 0,
+      "truncated_correct": 0,
+      "server_truncations": 0,
+      "harness_token_limit_kills": 0
+    },
+    "apps_competition": {
+      "non_truncated_n": 30,
+      "non_truncated_correct": 20,
+      "non_truncated_pct": 66.67,
+      "truncated_n": 0,
+      "truncated_correct": 0,
+      "server_truncations": 0,
+      "harness_token_limit_kills": 0
+    },
+    "aime2025": {
+      "non_truncated_n": 30,
+      "non_truncated_correct": 29,
+      "non_truncated_pct": 96.67,
+      "truncated_n": 0,
+      "truncated_correct": 0,
+      "server_truncations": 0,
+      "harness_token_limit_kills": 0
+    },
+    "aime2026": {
+      "non_truncated_n": 30,
+      "non_truncated_correct": 29,
+      "non_truncated_pct": 96.67,
+      "truncated_n": 0,
+      "truncated_correct": 0,
+      "server_truncations": 0,
+      "harness_token_limit_kills": 0
+    }
+  },
+  "notes": ""
+}

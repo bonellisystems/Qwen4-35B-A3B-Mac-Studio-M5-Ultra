@@ -12,12 +12,17 @@ Apple M5 Ultra (512 GiB) backends with zero switching downtime:
                                 Also triggered by `"loop_depth": 3` or header `X-Qwen4-Loop-Depth: 3`.
   - `qwen4-35b-a3b-verify`    : Opt-in KV-cache-hot Pass 2 self-verification on top of d=1 or neural loop
                                 (also triggered by `"loop_verify": true` or `X-Qwen4-Loop-Verify: 1`).
+  - `qwen4-35b-a3b-auto`      : Task-adaptive router — routes hard algorithmic coding/proofs to T=3/T=2
+                                when co-resident and fast STEM/IF/tool prompts to d=1.
+  - `qwen4-35b-a3b-max`       : Opt-in parallel Best-of-N (default N=3) trajectory consensus + verification
+                                (also triggered by `"best_of_n": 2..4` or `X-Qwen4-Best-Of-N: 3`).
   - `POST /v1/dream/reload`   : Atomic hot-reload of Nighttime Dreaming Tier 1/2 router hints (0 ms downtime).
   - Secret-redacted live trace logging for Nighttime Dreaming consolidation.
 """
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import hashlib
 import http.client
 import json
@@ -34,6 +39,27 @@ BASE_MODEL_NAME = os.environ.get("QWEN4_MODEL_ALIAS", "qwen4-35b-a3b")
 LOOP_T2_ALIAS = f"{BASE_MODEL_NAME}-loop"
 LOOP_T3_ALIAS = f"{BASE_MODEL_NAME}-loop-t3"
 VERIFY_ALIAS = f"{BASE_MODEL_NAME}-verify"
+AUTO_ALIAS = f"{BASE_MODEL_NAME}-auto"
+MAX_ALIAS = f"{BASE_MODEL_NAME}-max"
+
+HARD_ALGO_RE = re.compile(
+    r"\b(dynamic programming|segment tree|fenwick|bitmask|shortest path|dijkstra|bellman|topological|"
+    r"bipartite|max flow|min cut|suffix array|aho-corasick|tarjan|modulo 10\^9|1000000007|998244353|"
+    r"time limit|stdin|stdout|competitive programming|olympiad|prove that|find the number of ways)\b",
+    re.IGNORECASE,
+)
+
+BEST_OF_N_SYSTEM = (
+    "You are a precision consensus verifier synthesizing multiple independent candidate solutions "
+    "to the user's request. Compare all candidates carefully:\n"
+    "1. For code: check edge cases (empty inputs, ties, integer overflow, exact types like bool vs int, "
+    "nested quotes/escapes, exact function signatures and I/O format), identify the bug-free algorithm, "
+    "and output ONLY the clean final code/answer.\n"
+    "2. For math/logic/MCQ: verify every algebraic step and arithmetic calculation; choose or fix the "
+    "mathematically rigorous answer.\n"
+    "3. Output ONLY the final verified answer directly fulfilling the user's original prompt — "
+    "do NOT mention candidates, voting, or verification commentary."
+)
 
 SECRET_PATTERNS = [
     (re.compile(r"sk-[A-Za-z0-9_\-]{16,}"), "[REDACTED_KEY]"),
@@ -101,11 +127,25 @@ def estimate_prompt_chars(payload: dict[str, Any]) -> int:
     return total
 
 
-def resolve_routing(payload: dict[str, Any], headers: Any) -> tuple[int, bool]:
-    """Return (neural_loop_depth in {1,2,3}, enable_pass2_verify)."""
+def extract_full_text(payload: dict[str, Any]) -> str:
+    parts: list[str] = []
+    for m in payload.get("messages") or []:
+        c = m.get("content")
+        if isinstance(c, str):
+            parts.append(c)
+        elif isinstance(c, list):
+            for p in c:
+                if isinstance(p, dict) and isinstance(p.get("text"), str):
+                    parts.append(p["text"])
+    return "\n".join(parts)
+
+
+def resolve_routing(payload: dict[str, Any], headers: Any) -> tuple[int, bool, int]:
+    """Return (neural_loop_depth in {1,2,3}, enable_pass2_verify, best_of_n in {1..4})."""
     model = str(payload.get("model", ""))
     hdr_depth = headers.get("X-Qwen4-Loop-Depth") or headers.get("x-qwen4-loop-depth") if headers else None
     hdr_verify = headers.get("X-Qwen4-Loop-Verify") or headers.get("x-qwen4-loop-verify") if headers else None
+    hdr_bon = headers.get("X-Qwen4-Best-Of-N") or headers.get("x-qwen4-best-of-n") if headers else None
 
     depth = 1
     raw_d = payload.get("loop_depth", hdr_depth)
@@ -118,6 +158,11 @@ def resolve_routing(payload: dict[str, Any], headers: Any) -> tuple[int, bool]:
         depth = 3
     elif model == LOOP_T2_ALIAS or model.endswith("-loop") or model.endswith("-loop-t2"):
         depth = 2
+    elif model == AUTO_ALIAS or model.endswith("-auto"):
+        if not payload.get("tools") and not has_multimodal_content(payload):
+            txt = extract_full_text(payload)
+            if len(txt) <= 24000 and HARD_ALGO_RE.search(txt):
+                depth = 3
 
     verify = bool(payload.get("loop_verify", False))
     if hdr_verify and str(hdr_verify).lower() in ("1", "true", "yes"):
@@ -125,7 +170,17 @@ def resolve_routing(payload: dict[str, Any], headers: Any) -> tuple[int, bool]:
     if model == VERIFY_ALIAS or model.endswith("-verify"):
         verify = True
 
-    return depth, verify
+    best_of_n = 1
+    raw_bon = payload.get("best_of_n", hdr_bon)
+    if raw_bon is not None:
+        try:
+            best_of_n = max(1, min(int(raw_bon), 4))
+        except (TypeError, ValueError):
+            best_of_n = 1
+    elif model == MAX_ALIAS or model.endswith("-max"):
+        best_of_n = 3
+
+    return depth, verify, best_of_n
 
 
 class Backend:
@@ -191,9 +246,11 @@ class M5Qwen4Router:
             else:
                 idx = int(h[:8], 16) % len(self.base_backends)
             primary = self.base_backends[idx]
-            if len(self.base_backends) > 1 and primary.inflight >= self.spillover_threshold:
-                least = min(self.base_backends, key=lambda b: b.inflight)
-                if least.inflight < primary.inflight:
+            if len(self.base_backends) > 1:
+                least = min(self.base_backends, key=lambda b: (b.inflight, b.total_requests))
+                if primary.inflight >= self.spillover_threshold and least.inflight < primary.inflight:
+                    return least, False
+                if (h not in pins) and (primary.inflight - least.inflight >= 2):
                     return least, False
             return primary, False
 
@@ -208,10 +265,11 @@ class M5Qwen4Router:
             pass
 
 
-def forward_json(backend: Backend, path: str, body_dict: dict[str, Any], timeout: float = 600.0) -> tuple[int, dict[str, Any], bytes]:
+def forward_json(backend: Backend, path: str, body_dict: dict[str, Any], timeout: float = 3600.0) -> tuple[int, dict[str, Any], bytes]:
     send_body = dict(body_dict)
     send_body.pop("loop_depth", None)
     send_body.pop("loop_verify", None)
+    send_body.pop("best_of_n", None)
     if backend.model_id:
         send_body["model"] = backend.model_id
     raw = json.dumps(send_body).encode("utf-8")
@@ -260,6 +318,8 @@ def make_handler(router: M5Qwen4Router):
                     {"id": LOOP_T2_ALIAS, "object": "model", "created": now, "owned_by": "bonellisystems"},
                     {"id": LOOP_T3_ALIAS, "object": "model", "created": now, "owned_by": "bonellisystems"},
                     {"id": VERIFY_ALIAS, "object": "model", "created": now, "owned_by": "bonellisystems"},
+                    {"id": AUTO_ALIAS, "object": "model", "created": now, "owned_by": "bonellisystems"},
+                    {"id": MAX_ALIAS, "object": "model", "created": now, "owned_by": "bonellisystems"},
                 ]
                 self._send_json(200, {"object": "list", "data": models})
                 return
@@ -280,26 +340,30 @@ def make_handler(router: M5Qwen4Router):
                 return
 
             t0 = time.monotonic()
-            depth, verify = resolve_routing(payload, self.headers)
+            depth, verify, best_of_n = resolve_routing(payload, self.headers)
             pkey = extract_prefix_key(payload)
             backend, used_neural = router.pick_backend(depth, pkey)
 
-            # If caller requested depth >= 2 but no neural loop backend is attached, enable KV-hot Pass 2 verify
-            if depth >= 2 and not used_neural:
+            # If caller explicitly requested depth >= 2 (not -auto) without a neural backend, enable Pass 2 verify
+            if depth >= 2 and not used_neural and not str(payload.get("model", "")).endswith("-auto"):
                 verify = True
 
-            # Short-circuit Pass 2 verify for tools, multimodal, or long-needle prompts where Pass 1 is optimal
-            if verify and (payload.get("tools") or has_multimodal_content(payload) or estimate_prompt_chars(payload) > 24000):
+            # Short-circuit multi-pass modes for tools, multimodal, or long-needle prompts where Pass 1 is optimal
+            bypass_multi = bool(payload.get("tools") or has_multimodal_content(payload) or estimate_prompt_chars(payload) > 24000)
+            if bypass_multi:
                 verify = False
+                best_of_n = 1
 
             stream = bool(payload.get("stream", False))
             backend.inflight += 1
             backend.total_requests += 1
             try:
-                if not verify:
-                    self._proxy_direct(backend, self.path, payload, stream)
-                else:
+                if best_of_n >= 2:
+                    self._run_best_of_n(backend, self.path, payload, stream, best_of_n)
+                elif verify:
                     self._run_kv_hot_verify(backend, self.path, payload, stream)
+                else:
+                    self._proxy_direct(backend, self.path, payload, stream)
                 dt_ms = round((time.monotonic() - t0) * 1000.0, 1)
                 router.log_trace({
                     "ts": time.time(),
@@ -307,6 +371,7 @@ def make_handler(router: M5Qwen4Router):
                     "depth": depth,
                     "neural_loop": used_neural,
                     "verify": verify,
+                    "best_of_n": best_of_n,
                     "backend": backend.name,
                     "prefix_hash": hashlib.sha256(pkey.encode("utf-8", errors="ignore")).hexdigest()[:16],
                     "prefix_preview": redact(pkey[:160]),
@@ -325,10 +390,11 @@ def make_handler(router: M5Qwen4Router):
             send_body = dict(payload)
             send_body.pop("loop_depth", None)
             send_body.pop("loop_verify", None)
+            send_body.pop("best_of_n", None)
             if backend.model_id:
                 send_body["model"] = backend.model_id
             data = json.dumps(send_body).encode("utf-8")
-            conn = http.client.HTTPConnection(backend.parsed.hostname, backend.parsed.port or 80, timeout=600.0)
+            conn = http.client.HTTPConnection(backend.parsed.hostname, backend.parsed.port or 80, timeout=3600.0)
             try:
                 conn.request("POST", path, body=data, headers={"Content-Type": "application/json", "Content-Length": str(len(data))})
                 resp = conn.getresponse()
@@ -382,6 +448,58 @@ def make_handler(router: M5Qwen4Router):
             p2 = dict(payload)
             p2["messages"] = p2_msgs
             self._proxy_direct(backend, path, p2, stream)
+
+        def _run_best_of_n(self, backend: Backend, path: str, payload: dict[str, Any], stream: bool, n: int) -> None:
+            def call_one(i: int) -> tuple[int, dict[str, Any], bytes]:
+                sub = dict(payload)
+                sub["stream"] = False
+                # Ensure diverse parallel sampling across trajectories
+                if sub.get("temperature") is None or float(sub.get("temperature", 0.0)) == 0.0:
+                    sub["temperature"] = 0.7 if i > 0 else 0.0
+                return forward_json(backend, path, sub)
+
+            with concurrent.futures.ThreadPoolExecutor(max_workers=n) as pool:
+                results = list(pool.map(call_one, range(n)))
+
+            good = [(st, parsed, raw) for st, parsed, raw in results if st == 200 and parsed.get("choices")]
+            if not good:
+                st, _, raw = results[0]
+                self.send_response(st)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+                return
+
+            texts = [((p["choices"][0].get("message") or {}).get("content") or "").strip() for _, p, _ in good]
+            # Fast-path: if all non-empty candidates agree verbatim, return immediately with zero judge overhead
+            non_empty = [t for t in texts if t]
+            if non_empty and len(set(non_empty)) == 1 and not stream:
+                _, _, raw0 = good[0]
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(raw0)))
+                self.end_headers()
+                self.wfile.write(raw0)
+                return
+
+            cand_block = "\n\n".join(f"=== Candidate {idx+1} ===\n{txt}" for idx, txt in enumerate(texts))
+            orig_msgs = list(payload.get("messages") or [])
+            judge_msgs = [{"role": "system", "content": BEST_OF_N_SYSTEM}] + orig_msgs + [
+                {
+                    "role": "user",
+                    "content": (
+                        f"Here are {len(texts)} independent candidate solutions to the original request above:\n\n"
+                        f"{cand_block}\n\n"
+                        "Compare them rigorously, verify every edge case and calculation, fix any error, "
+                        "and output ONLY the single best, verified final answer."
+                    ),
+                }
+            ]
+            p_judge = dict(payload)
+            p_judge["messages"] = judge_msgs
+            p_judge["temperature"] = 0.0
+            self._proxy_direct(backend, path, p_judge, stream)
 
     return Handler
 
