@@ -1,6 +1,10 @@
 # Qwen4-35B-A3B on Apple Mac Studio M5 Ultra (512 GiB)
 
-![Qwen4-35B-A3B on Apple Mac Studio M5 Ultra](assets/qwen4-35b-a3b-m5-ultra-x-card.png)
+![Qwen4-35B-A3B on Apple Mac Studio M5 Ultra — Hero Infographic](assets/qwen4-35b-a3b-m5-ultra-x-card.png)
+
+- **Live Multi-Machine Dashboard:** [openllms.bonellisystems.com](https://openllms.bonellisystems.com/)
+- **Custom M5 Ultra Metal 4.1 Engine Fork (`m5-ultra-max` @ `589bf6a`):** [github.com/bonellisystems/splash-m5-ultra](https://github.com/bonellisystems/splash-m5-ultra/tree/m5-ultra-max)
+- **Standalone OpenLLMs Benchmark & Thermal Suite:** [github.com/bonellisystems/openllms-bench](https://github.com/bonellisystems/openllms-bench)
 
 **`82.61%` (`19/23`) `pass@1` on VulcanBench Frontier v4 (`cii-v4`, 23 Real Coding-Agent Repos, `-42.9%` Tokens vs `d=1`, `0.0%` Throttled), `85.81 / 100` Single-Config OpenLLMs Intelligence Index v1 (`88.12 / 100` Task-Routed Best-Per-Pillar: Back-to-Back `100.0%` `30/30` `AIME 2025`, `98.33%` `59/60` `AIME 25+26`, `73.33%` `22/30` `APPS-Competition`, `88.38%` `GPQA Diamond`, `88.50%` `IFEval`, `87.50%` `MMLU-Pro`, `97.56%` `HumanEval-164`, `83.20%` `0`-Error `BFCL v3`), Custom M5 Ultra Metal 4.1 Engine Fork (`bonelli-splash-m5` @ `589bf6a`: `13,340 tok/s` 4K / `11,359 tok/s` 27K / `6,716 tok/s` True `1.00M` Cold Prefill, Single-Instance `32`-Lane Batched DFlash2 up to `1,440` Wall / `1,629` Sum-Agent `tok/s` in `68 GiB`, & Native In-Engine `LoopCD`), Custom Bit-Exact `BF16+MXFP8` Hybrid Pack (`646` Pure Official Alibaba `BF16` Layers + Apple M5 Hardware `MXFP8` MoE), Opt-In Neural Recurrent Looping (`T=2` 56L & `T=3` 72L, `0` LoRAs), True `1.00M`-Token Context (`100%` Cold `3/3` + `100%` Warm `148–153 ms` TTFT, `0.0 MiB` Swap), and Live-Verified Nighttime Dreaming (Tiers 1 + 2 + 3).**
 
