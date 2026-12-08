@@ -1,0 +1,183 @@
+{
+  "schema": "openllms-iq-standard/1.0",
+  "id": "mac-studio-m5-ultra-wave3-hybrid-t3-xhigh-tb128k-aime-apps-t1",
+  "machine_id": "mac-studio-m5-ultra",
+  "date": "2026-12-08",
+  "started_at": "2026-12-07T22:50:52Z",
+  "finished_at": "2026-12-08T00:55:07Z",
+  "tier": 1,
+  "seed": 20261202,
+  "model": "qwen4-35b-a3b",
+  "label": "wave3-hybrid-t3-xhigh-tb128k-aime-apps",
+  "pack": "bonelli/Qwen4-35B-A3B-M5-BF16-MXFP8 (646 BF16 + MXFP8 MoE, Looped T=3, xhigh, tb=128K)",
+  "engine": "Splash 1.7.7 (Metal 4.1, 2x 128G cap)",
+  "effort": "xhigh",
+  "harness": "inspect_ai 0.3.294 + inspect_evals 0.30.0",
+  "serving_config": {
+    "concurrency": 16,
+    "temperature": "server-default",
+    "top_p": "server-default",
+    "max_tokens": 139264
+  },
+  "summary": {
+    "composite_index": 85.84,
+    "n_pillars": 2,
+    "n_samples": 90,
+    "humaneval_rush_score_pct": null,
+    "humaneval_rush_wall_s": null,
+    "humaneval_rush_tps": null,
+    "wall_clock_s": 7455.73,
+    "overall_comp_tps": 346.7,
+    "prompt_tokens": 34146,
+    "completion_tokens": 2585064,
+    "reasoning_tokens": 2499724,
+    "avg_completion_tokens": 28722.9,
+    "total_tokens": 2633386,
+    "dsml_leaks": 0,
+    "dsml_leak_rate_pct": 0.0,
+    "empty_replies": 0,
+    "truncations": 0,
+    "token_limit_kills": 0,
+    "sample_errors": 0
+  },
+  "pillars": {
+    "apps_competition": {
+      "pillar": "Hard Coding",
+      "score_pct": 73.33,
+      "n": 30,
+      "wall_clock_s": 7455.0,
+      "components": [
+        "apps_competition"
+      ]
+    },
+    "aime_25_26": {
+      "pillar": "Competition Math",
+      "score_pct": 98.34,
+      "n": 60,
+      "wall_clock_s": 6622.0,
+      "components": [
+        "aime2025",
+        "aime2026"
+      ]
+    }
+  },
+  "benchmarks": [
+    {
+      "id": "apps_competition",
+      "pillar": "Hard Coding",
+      "pillar_group": "apps_competition",
+      "name": "APPS Competition (30)",
+      "status": "success",
+      "n_target": 30,
+      "n_scored": 30,
+      "score_pct": 73.33,
+      "stderr_pct": 8.21,
+      "wall_clock_s": 7455.0,
+      "agg_completion_tps": 224.7,
+      "prompt_tokens": 20238,
+      "completion_tokens": 1674881,
+      "reasoning_tokens": 1640434,
+      "avg_completion_tokens": 55829.4,
+      "total_tokens": 1707023,
+      "dsml_leaks": 0,
+      "empty_replies": 0,
+      "truncations": 0,
+      "token_limit_kills": 0,
+      "sample_errors": 0,
+      "metrics": {
+        "accuracy": 73.33,
+        "verify.accuracy": 73.33,
+        "stderr": 8.21,
+        "verify.stderr": 8.21
+      }
+    },
+    {
+      "id": "aime2025",
+      "pillar": "Competition Math",
+      "pillar_group": "aime_25_26",
+      "name": "AIME 2025 (30)",
+      "status": "success",
+      "n_target": 30,
+      "n_scored": 30,
+      "score_pct": 100.0,
+      "stderr_pct": 0.0,
+      "wall_clock_s": 3410.0,
+      "agg_completion_tps": 107.1,
+      "prompt_tokens": 7857,
+      "completion_tokens": 365067,
+      "reasoning_tokens": 339974,
+      "avg_completion_tokens": 12168.9,
+      "total_tokens": 373884,
+      "dsml_leaks": 0,
+      "empty_replies": 0,
+      "truncations": 0,
+      "token_limit_kills": 0,
+      "sample_errors": 0,
+      "metrics": {
+        "accuracy": 100.0,
+        "aime_scorer.accuracy": 100.0,
+        "stderr": 0.0,
+        "aime_scorer.stderr": 0.0
+      }
+    },
+    {
+      "id": "aime2026",
+      "pillar": "Competition Math",
+      "pillar_group": "aime_25_26",
+      "name": "AIME 2026 (30)",
+      "status": "success",
+      "n_target": 30,
+      "n_scored": 30,
+      "score_pct": 96.67,
+      "stderr_pct": 3.33,
+      "wall_clock_s": 6622.0,
+      "agg_completion_tps": 82.3,
+      "prompt_tokens": 6051,
+      "completion_tokens": 545116,
+      "reasoning_tokens": 519316,
+      "avg_completion_tokens": 18170.5,
+      "total_tokens": 552479,
+      "dsml_leaks": 0,
+      "empty_replies": 0,
+      "truncations": 0,
+      "token_limit_kills": 0,
+      "sample_errors": 0,
+      "metrics": {
+        "accuracy": 96.67,
+        "aime_scorer.accuracy": 96.67,
+        "stderr": 3.33,
+        "aime_scorer.stderr": 3.33
+      }
+    }
+  ],
+  "truncation_forensics": {
+    "apps_competition": {
+      "non_truncated_n": 30,
+      "non_truncated_correct": 22,
+      "non_truncated_pct": 73.33,
+      "truncated_n": 0,
+      "truncated_correct": 0,
+      "server_truncations": 0,
+      "harness_token_limit_kills": 0
+    },
+    "aime2025": {
+      "non_truncated_n": 30,
+      "non_truncated_correct": 30,
+      "non_truncated_pct": 100.0,
+      "truncated_n": 0,
+      "truncated_correct": 0,
+      "server_truncations": 0,
+      "harness_token_limit_kills": 0
+    },
+    "aime2026": {
+      "non_truncated_n": 30,
+      "non_truncated_correct": 29,
+      "non_truncated_pct": 96.67,
+      "truncated_n": 0,
+      "truncated_correct": 0,
+      "server_truncations": 0,
+      "harness_token_limit_kills": 0
+    }
+  },
+  "notes": ""
+}

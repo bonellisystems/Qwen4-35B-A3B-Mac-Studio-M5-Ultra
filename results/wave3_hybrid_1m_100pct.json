@@ -1,0 +1,46 @@
+{
+  "model": "bonelli/Qwen4-35B-A3B-M5-BF16-MXFP8",
+  "markers": {
+    "alpha": "CAL-A-28FDB7",
+    "beta": "CAL-B-BE5D7D",
+    "gamma": "CAL-G-9C4A4D"
+  },
+  "cold": {
+    "prompt_tokens": 1004665,
+    "cached_tokens": 0,
+    "completion_tokens": 46,
+    "ttft_s": 194.104,
+    "gen_s": 0.235,
+    "total_s": 194.339,
+    "prefill_tps": 5175.9,
+    "decode_tps": 191.3,
+    "content": "```json\n{\"alpha\": \"CAL-A-28FDB7\", \"beta\": \"CAL-B-BE5D7D\", \"gamma\": \"CAL-G-9C4A4D\"}\n```",
+    "mem_after": {
+      "vram_used_gib": 142.17,
+      "swap_used_mib": 0.0
+    },
+    "needle_hits": {
+      "alpha": true,
+      "beta": true,
+      "gamma": true
+    },
+    "needles_passed": 3,
+    "needles_total": 3
+  },
+  "warm": {
+    "prompt_tokens": 1004664,
+    "cached_tokens": 1004608,
+    "completion_tokens": 197,
+    "ttft_s": 0.148,
+    "gen_s": 1.22,
+    "total_s": 1.368,
+    "prefill_tps": 6793619.9,
+    "decode_tps": 160.7,
+    "content": "- **Hardware Platform & I/O:** Apple M5 Ultra 80-core Metal 4.1 unified memory fabric (819 GB/s bandwidth, zero-copy page tables) and NVMe Gen5 scatter-gather DMA rings with copy-on-write APFS block clones and atomic fsync metadata journaling.\n- **AI/ML Inference:** Hybrid Gated DeltaNet FP32 recurrent states combined with BF16 exact sparse attention over 1M token context, and RadixArk DFlash2 block-diffusion speculative decoding with full-row exact verification and MXFP8 expert matmuls.\n- **Systems & Compilers:** Distributed Raft consensus log compaction with monotonic term guarantees and deterministic state machine snapshots, and modern compiler SSA dominance frontiers with polyhedral loop fusion, register coalescing, and vectorization passes.\n\nBENCHMARK CALIBRATION MARKER BETA rev_tag=CAL-B-BE5D7D.",
+    "mem_after": {
+      "vram_used_gib": 142.31,
+      "swap_used_mib": 0.0
+    },
+    "beta_hit": true
+  }
+}

@@ -1,0 +1,320 @@
+{
+  "section1_config": {
+    "timestamp": "2026-12-07T16:31:19",
+    "label": "qwen4-hybrid-bf16-mxfp8-ruler-quality",
+    "model": "qwen4-35b-a3b",
+    "url": "http://127.0.0.1:8895",
+    "hardware": {
+      "chip": "Apple M5 Ultra",
+      "gpu_model": "Apple M5 Ultra",
+      "gpu_cores": 80,
+      "unified_memory_gib": 512.0,
+      "macos_version": "27.2.1 (26B131)"
+    },
+    "engine_bin": "",
+    "engine_git": {},
+    "server_pid": 0,
+    "server_cmdline": "",
+    "server_log": "",
+    "server_banner": [],
+    "kv_cache_quant": "BF16",
+    "speculative_flags": "default",
+    "prefix_cache_enabled": true,
+    "model_config": {},
+    "sampling": {
+      "temperature": 0.0,
+      "top_p": null,
+      "top_k": null,
+      "min_p": null
+    },
+    "env_overrides": {}
+  },
+  "section5_quality": {
+    "ruler": [
+      {
+        "depth": 16384,
+        "prompt_tokens_mn": 16233,
+        "multi_needle": {
+          "hits": 4,
+          "of": 4,
+          "pct": 100.0
+        },
+        "aggregation": {
+          "exact": 3,
+          "within_1": 3,
+          "of": 3,
+          "pct": 100.0,
+          "parsed": {
+            "ZIRCON_MARKER": 7,
+            "COBALT_MARKER": 11,
+            "QUARTZ_MARKER": 5
+          }
+        },
+        "multihop_qa": {
+          "pass": true,
+          "expected": "Valdris-16",
+          "got": "Based on the memos embedded in the log:\n\n- **MEMO_1**: Project Helios is led by Engineer Mara Vance.\n- **MEMO_2**: Engin"
+        },
+        "overall_pct": 100.0
+      },
+      {
+        "depth": 32768,
+        "prompt_tokens_mn": 32771,
+        "multi_needle": {
+          "hits": 4,
+          "of": 4,
+          "pct": 100.0
+        },
+        "aggregation": {
+          "exact": 3,
+          "within_1": 3,
+          "of": 3,
+          "pct": 100.0,
+          "parsed": {
+            "ZIRCON_MARKER": 7,
+            "COBALT_MARKER": 11,
+            "QUARTZ_MARKER": 5
+          }
+        },
+        "multihop_qa": {
+          "pass": true,
+          "expected": "Valdris-32",
+          "got": "Based on the memos embedded in the log:\n\n1.  **MEMO_1** states that Project Helios is led by Engineer Mara Vance.\n2.  **"
+        },
+        "overall_pct": 100.0
+      },
+      {
+        "depth": 65536,
+        "prompt_tokens_mn": 65507,
+        "multi_needle": {
+          "hits": 4,
+          "of": 4,
+          "pct": 100.0
+        },
+        "aggregation": {
+          "exact": 3,
+          "within_1": 3,
+          "of": 3,
+          "pct": 100.0,
+          "parsed": {
+            "ZIRCON_MARKER": 7,
+            "COBALT_MARKER": 11,
+            "QUARTZ_MARKER": 5
+          }
+        },
+        "multihop_qa": {
+          "pass": true,
+          "expected": "Valdris-64",
+          "got": "Based on the memos embedded in the log:\n\n1. **MEMO_1**: Project Helios is led by Engineer Mara Vance.\n2. **MEMO_2**: Eng"
+        },
+        "overall_pct": 100.0
+      },
+      {
+        "depth": 131072,
+        "prompt_tokens_mn": 130942,
+        "multi_needle": {
+          "hits": 4,
+          "of": 4,
+          "pct": 100.0
+        },
+        "aggregation": {
+          "exact": 2,
+          "within_1": 3,
+          "of": 3,
+          "pct": 66.7,
+          "parsed": {
+            "ZIRCON_MARKER": 8,
+            "COBALT_MARKER": 11,
+            "QUARTZ_MARKER": 5
+          }
+        },
+        "multihop_qa": {
+          "pass": true,
+          "expected": "Valdris-128",
+          "got": "Based on the memos embedded in the log:\n\n1. **MEMO_1**: Project Helios is led by Engineer Mara Vance.\n2. **MEMO_2**: Eng"
+        },
+        "overall_pct": 88.9
+      }
+    ],
+    "ppl_kl": {
+      "supported": false,
+      "n_tokens": 0,
+      "mean_nll": null,
+      "perplexity": null,
+      "kl_vs_baseline": null,
+      "top1_agree_vs_baseline": null
+    },
+    "structured_and_tools": {
+      "native_json_schema_grammar": true,
+      "native_grammar_note": null,
+      "matrix": {
+        "off_short": {
+          "thinking": false,
+          "context": "short",
+          "json_schema_pass": 3,
+          "json_schema_total": 3,
+          "json_schema_pct": 100.0,
+          "tool_call_pass": 2,
+          "tool_call_total": 2,
+          "tool_call_pct": 100.0
+        },
+        "off_long": {
+          "thinking": false,
+          "context": "long",
+          "json_schema_pass": 3,
+          "json_schema_total": 3,
+          "json_schema_pct": 100.0,
+          "tool_call_pass": 2,
+          "tool_call_total": 2,
+          "tool_call_pct": 100.0
+        },
+        "on_short": {
+          "thinking": true,
+          "context": "short",
+          "json_schema_pass": 3,
+          "json_schema_total": 3,
+          "json_schema_pct": 100.0,
+          "tool_call_pass": 2,
+          "tool_call_total": 2,
+          "tool_call_pct": 100.0
+        },
+        "on_long": {
+          "thinking": true,
+          "context": "long",
+          "json_schema_pass": 3,
+          "json_schema_total": 3,
+          "json_schema_pct": 100.0,
+          "tool_call_pass": 2,
+          "tool_call_total": 2,
+          "tool_call_pct": 100.0
+        }
+      }
+    },
+    "spot_and_long": {
+      "spot_checks": {
+        "off": {
+          "passed": 6,
+          "total": 6,
+          "items": [
+            {
+              "name": "merge_intervals",
+              "kind": "code",
+              "pass": true,
+              "note": ""
+            },
+            {
+              "name": "min_edit_distance",
+              "kind": "code",
+              "pass": true,
+              "note": ""
+            },
+            {
+              "name": "topo_sort_cycle",
+              "kind": "code",
+              "pass": true,
+              "note": ""
+            },
+            {
+              "name": "crt_mod",
+              "kind": "reasoning",
+              "pass": true,
+              "got": "23",
+              "gold": "23"
+            },
+            {
+              "name": "comb_balls",
+              "kind": "reasoning",
+              "pass": true,
+              "got": "84",
+              "gold": "84"
+            },
+            {
+              "name": "eigen_trace",
+              "kind": "reasoning",
+              "pass": true,
+              "got": "-66",
+              "gold": "-66"
+            }
+          ]
+        },
+        "on": {
+          "passed": 6,
+          "total": 6,
+          "items": [
+            {
+              "name": "merge_intervals",
+              "kind": "code",
+              "pass": true,
+              "note": ""
+            },
+            {
+              "name": "min_edit_distance",
+              "kind": "code",
+              "pass": true,
+              "note": ""
+            },
+            {
+              "name": "topo_sort_cycle",
+              "kind": "code",
+              "pass": true,
+              "note": ""
+            },
+            {
+              "name": "crt_mod",
+              "kind": "reasoning",
+              "pass": true,
+              "got": "23",
+              "gold": "23"
+            },
+            {
+              "name": "comb_balls",
+              "kind": "reasoning",
+              "pass": true,
+              "got": "84",
+              "gold": "84"
+            },
+            {
+              "name": "eigen_trace",
+              "kind": "reasoning",
+              "pass": true,
+              "got": "-66",
+              "gold": "-66"
+            }
+          ]
+        }
+      },
+      "long_output_degeneration": {
+        "off": {
+          "target_max_tokens": 4096,
+          "ok": true,
+          "completion_tokens": 4096,
+          "reasoning_tokens": 0,
+          "answer_tokens": 4096,
+          "finish_reason": "length",
+          "decode_tps": 251.27,
+          "wall_s": 16.36,
+          "degenerate": false,
+          "words": 1749,
+          "repeat16_ratio": 0.0,
+          "max_consec_line": 1,
+          "tail_200_repeats": 1
+        },
+        "on": {
+          "target_max_tokens": 4096,
+          "ok": true,
+          "completion_tokens": 4096,
+          "reasoning_tokens": 4096,
+          "answer_tokens": 0,
+          "finish_reason": "length",
+          "decode_tps": 154.76,
+          "wall_s": 26.52,
+          "degenerate": false,
+          "words": 2625,
+          "repeat16_ratio": 0.0,
+          "max_consec_line": 1,
+          "tail_200_repeats": 1
+        }
+      }
+    }
+  }
+}

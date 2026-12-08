@@ -265,6 +265,35 @@ class M5Qwen4Router:
             pass
 
 
+def relax_strict_tools(body: dict[str, Any]) -> tuple[dict[str, Any], bool]:
+    """Return a copy with tools[*].function.strict=False when a strict JSON schema is unsatisfiable."""
+    tools = body.get("tools")
+    if not isinstance(tools, list):
+        return body, False
+    changed = False
+    new_tools = []
+    for t in tools:
+        if isinstance(t, dict):
+            t2 = dict(t)
+            fn = t2.get("function")
+            if isinstance(fn, dict) and fn.get("strict") is True:
+                fn2 = dict(fn)
+                fn2["strict"] = False
+                t2["function"] = fn2
+                changed = True
+            if t2.get("strict") is True:
+                t2["strict"] = False
+                changed = True
+            new_tools.append(t2)
+        else:
+            new_tools.append(t)
+    if not changed:
+        return body, False
+    out = dict(body)
+    out["tools"] = new_tools
+    return out, True
+
+
 def forward_json(backend: Backend, path: str, body_dict: dict[str, Any], timeout: float = 3600.0) -> tuple[int, dict[str, Any], bytes]:
     send_body = dict(body_dict)
     send_body.pop("loop_depth", None)
@@ -272,19 +301,26 @@ def forward_json(backend: Backend, path: str, body_dict: dict[str, Any], timeout
     send_body.pop("best_of_n", None)
     if backend.model_id:
         send_body["model"] = backend.model_id
-    raw = json.dumps(send_body).encode("utf-8")
-    conn = http.client.HTTPConnection(backend.parsed.hostname, backend.parsed.port or 80, timeout=timeout)
-    try:
-        conn.request("POST", path, body=raw, headers={"Content-Type": "application/json", "Content-Length": str(len(raw))})
-        resp = conn.getresponse()
-        data = resp.read()
+    for attempt in range(2):
+        raw = json.dumps(send_body).encode("utf-8")
+        conn = http.client.HTTPConnection(backend.parsed.hostname, backend.parsed.port or 80, timeout=timeout)
+        try:
+            conn.request("POST", path, body=raw, headers={"Content-Type": "application/json", "Content-Length": str(len(raw))})
+            resp = conn.getresponse()
+            data = resp.read()
+        finally:
+            conn.close()
+        if resp.status == 400 and attempt == 0 and b"schema" in data.lower():
+            relaxed, changed = relax_strict_tools(send_body)
+            if changed:
+                send_body = relaxed
+                continue
         try:
             parsed = json.loads(data.decode("utf-8", errors="replace"))
         except Exception:
             parsed = {}
         return resp.status, parsed, data
-    finally:
-        conn.close()
+    return 500, {}, b"{}"
 
 
 def make_handler(router: M5Qwen4Router):
@@ -393,31 +429,46 @@ def make_handler(router: M5Qwen4Router):
             send_body.pop("best_of_n", None)
             if backend.model_id:
                 send_body["model"] = backend.model_id
-            data = json.dumps(send_body).encode("utf-8")
-            conn = http.client.HTTPConnection(backend.parsed.hostname, backend.parsed.port or 80, timeout=3600.0)
-            try:
-                conn.request("POST", path, body=data, headers={"Content-Type": "application/json", "Content-Length": str(len(data))})
-                resp = conn.getresponse()
-                self.send_response(resp.status)
-                if stream:
-                    self.send_header("Content-Type", resp.getheader("Content-Type") or "text/event-stream")
-                    self.send_header("Cache-Control", "no-cache")
-                    self.send_header("Connection", "close")
-                    self.end_headers()
-                    while True:
-                        chunk = resp.read(4096)
-                        if not chunk:
-                            break
-                        self.wfile.write(chunk)
-                        self.wfile.flush()
-                else:
-                    out = resp.read()
-                    self.send_header("Content-Type", resp.getheader("Content-Type") or "application/json")
-                    self.send_header("Content-Length", str(len(out)))
-                    self.end_headers()
-                    self.wfile.write(out)
-            finally:
-                conn.close()
+            for attempt in range(2):
+                data = json.dumps(send_body).encode("utf-8")
+                conn = http.client.HTTPConnection(backend.parsed.hostname, backend.parsed.port or 80, timeout=3600.0)
+                try:
+                    conn.request("POST", path, body=data, headers={"Content-Type": "application/json", "Content-Length": str(len(data))})
+                    resp = conn.getresponse()
+                    if resp.status == 400 and attempt == 0:
+                        err_body = resp.read()
+                        if b"schema" in err_body.lower():
+                            relaxed, changed = relax_strict_tools(send_body)
+                            if changed:
+                                send_body = relaxed
+                                continue
+                        self.send_response(400)
+                        self.send_header("Content-Type", resp.getheader("Content-Type") or "application/json")
+                        self.send_header("Content-Length", str(len(err_body)))
+                        self.end_headers()
+                        self.wfile.write(err_body)
+                        return
+                    self.send_response(resp.status)
+                    if stream:
+                        self.send_header("Content-Type", resp.getheader("Content-Type") or "text/event-stream")
+                        self.send_header("Cache-Control", "no-cache")
+                        self.send_header("Connection", "close")
+                        self.end_headers()
+                        while True:
+                            chunk = resp.read(4096)
+                            if not chunk:
+                                break
+                            self.wfile.write(chunk)
+                            self.wfile.flush()
+                    else:
+                        out = resp.read()
+                        self.send_header("Content-Type", resp.getheader("Content-Type") or "application/json")
+                        self.send_header("Content-Length", str(len(out)))
+                        self.end_headers()
+                        self.wfile.write(out)
+                    return
+                finally:
+                    conn.close()
 
         def _run_kv_hot_verify(self, backend: Backend, path: str, payload: dict[str, Any], stream: bool) -> None:
             p1 = dict(payload)

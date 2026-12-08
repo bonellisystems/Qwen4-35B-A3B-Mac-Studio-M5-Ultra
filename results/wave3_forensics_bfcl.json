@@ -1,0 +1,175 @@
+{
+  "schema": "openllms-iq-standard/1.0",
+  "id": "mac-studio-m5-ultra-wave3-forensics-bfcl-hybrid-d1-low-t00-t1",
+  "machine_id": "mac-studio-m5-ultra",
+  "date": "2026-12-07",
+  "started_at": "2026-12-07T22:40:37Z",
+  "finished_at": "2026-12-07T22:41:57Z",
+  "tier": 1,
+  "seed": 20261202,
+  "model": "qwen4-35b-a3b",
+  "label": "wave3-forensics-bfcl-hybrid-d1-low-t00",
+  "pack": "bonelli/Qwen4-35B-A3B-M5-BF16-MXFP8 (d=1, low, t=0.0)",
+  "engine": "Splash 1.7.7 (Metal 4.1)",
+  "effort": "low",
+  "harness": "inspect_ai 0.3.294 + inspect_evals 0.30.0",
+  "serving_config": {
+    "concurrency": 8,
+    "temperature": 0.0,
+    "top_p": "server-default",
+    "max_tokens": 8192
+  },
+  "summary": {
+    "composite_index": 83.92,
+    "n_pillars": 1,
+    "n_samples": 256,
+    "humaneval_rush_score_pct": null,
+    "humaneval_rush_wall_s": null,
+    "humaneval_rush_tps": null,
+    "wall_clock_s": 80.48,
+    "overall_comp_tps": 478.2,
+    "prompt_tokens": 114821,
+    "completion_tokens": 38488,
+    "reasoning_tokens": 9110,
+    "avg_completion_tokens": 150.3,
+    "total_tokens": 166557,
+    "dsml_leaks": 0,
+    "dsml_leak_rate_pct": 0.0,
+    "empty_replies": 0,
+    "truncations": 0,
+    "token_limit_kills": 0,
+    "sample_errors": 1
+  },
+  "pillars": {
+    "bfcl_v3": {
+      "pillar": "Tool Calling",
+      "score_pct": 83.92,
+      "n": 256,
+      "wall_clock_s": 80.0,
+      "components": [
+        "bfcl_v3"
+      ]
+    }
+  },
+  "benchmarks": [
+    {
+      "id": "bfcl_v3",
+      "pillar": "Tool Calling",
+      "pillar_group": "bfcl_v3",
+      "name": "BFCL v3 (256 stratified)",
+      "status": "success",
+      "n_target": 256,
+      "n_scored": 256,
+      "score_pct": 83.92,
+      "stderr_pct": 2.3,
+      "wall_clock_s": 80.0,
+      "agg_completion_tps": 481.1,
+      "prompt_tokens": 114821,
+      "completion_tokens": 38488,
+      "reasoning_tokens": 9110,
+      "avg_completion_tokens": 150.3,
+      "total_tokens": 166557,
+      "dsml_leaks": 0,
+      "empty_replies": 0,
+      "truncations": 0,
+      "token_limit_kills": 0,
+      "sample_errors": 1,
+      "metrics": {
+        "accuracy": 83.92,
+        "bfcl_scorer.accuracy": 83.92,
+        "stderr": 2.3,
+        "bfcl_scorer.stderr": 2.3,
+        "all": 83.92,
+        "bfcl_scorer.all": 83.92,
+        "irrelevance_acc": 88.57,
+        "bfcl_scorer.irrelevance_acc": 88.57,
+        "live_multiple_acc": 65.71,
+        "bfcl_scorer.live_multiple_acc": 65.71,
+        "live_parallel_acc": 81.25,
+        "bfcl_scorer.live_parallel_acc": 81.25,
+        "live_simple_acc": 79.41,
+        "bfcl_scorer.live_simple_acc": 79.41,
+        "multiple_acc": 85.29,
+        "bfcl_scorer.multiple_acc": 85.29,
+        "parallel_acc": 90.91,
+        "bfcl_scorer.parallel_acc": 90.91,
+        "parallel_multiple_acc": 85.29,
+        "bfcl_scorer.parallel_multiple_acc": 85.29,
+        "simple_python_acc": 94.12,
+        "bfcl_scorer.simple_python_acc": 94.12,
+        "all2": 2.3,
+        "bfcl_scorer.all2": 2.3,
+        "irrelevance_sterr": 5.46,
+        "bfcl_scorer.irrelevance_sterr": 5.46,
+        "live_multiple_sterr": 8.14,
+        "bfcl_scorer.live_multiple_sterr": 8.14,
+        "live_parallel_sterr": 10.08,
+        "bfcl_scorer.live_parallel_sterr": 10.08,
+        "live_simple_sterr": 7.04,
+        "bfcl_scorer.live_simple_sterr": 7.04,
+        "multiple_sterr": 6.17,
+        "bfcl_scorer.multiple_sterr": 6.17,
+        "parallel_sterr": 5.08,
+        "bfcl_scorer.parallel_sterr": 5.08,
+        "parallel_multiple_sterr": 6.17,
+        "bfcl_scorer.parallel_multiple_sterr": 6.17,
+        "simple_python_sterr": 4.1,
+        "bfcl_scorer.simple_python_sterr": 4.1
+      },
+      "breakdown": {
+        "irrelevance": {
+          "n": 35,
+          "correct": 31,
+          "pct": 88.57
+        },
+        "live_multiple": {
+          "n": 35,
+          "correct": 23,
+          "pct": 65.71
+        },
+        "live_parallel": {
+          "n": 16,
+          "correct": 13,
+          "pct": 81.25
+        },
+        "live_simple": {
+          "n": 34,
+          "correct": 27,
+          "pct": 79.41
+        },
+        "multiple": {
+          "n": 34,
+          "correct": 29,
+          "pct": 85.29
+        },
+        "parallel": {
+          "n": 34,
+          "correct": 30,
+          "pct": 88.24
+        },
+        "parallel_multiple": {
+          "n": 34,
+          "correct": 29,
+          "pct": 85.29
+        },
+        "simple_python": {
+          "n": 34,
+          "correct": 32,
+          "pct": 94.12
+        }
+      }
+    }
+  ],
+  "truncation_forensics": {
+    "bfcl_v3": {
+      "non_truncated_n": 256,
+      "non_truncated_correct": 214,
+      "non_truncated_pct": 83.59,
+      "truncated_n": 0,
+      "truncated_correct": 0,
+      "server_truncations": 0,
+      "harness_token_limit_kills": 0
+    }
+  },
+  "notes": ""
+}
