@@ -98,40 +98,53 @@ def main() -> int:
     ap.add_argument("--qwen-effort", default="xhigh", help="Qwen4 Splash reasoning_effort (high|xhigh)")
     ap.add_argument("--concurrency", type=int, default=4)
     ap.add_argument("--max-memory", default="192G")
+    ap.add_argument("--max-context", default="1048576")
+    ap.add_argument("--activations", choices=("auto", "bf16"), default="auto")
+    ap.add_argument("--strict-thinking", action="store_true")
+    ap.add_argument("--splash-bin", default="splash")
+    ap.add_argument("--loop-cd-omega", type=float, default=None)
+    ap.add_argument("--loop-cd-ref", choices=("first", "prev"), default=None)
+    ap.add_argument("--tag", default="")
     ap.add_argument("--output-dir", default="")
     ap.add_argument("--only-missing", action="store_true")
     args = ap.parse_args()
 
     model_id = "bonelli/Qwen4-35B-A3B-M5-BF16-MXFP8" if args.pack_type == "hybrid" else "Duckets/Qwen4-35B-A3B-Splash-8bit"
     model_dir = HYBRID_DIR if args.pack_type == "hybrid" else DUCKETS_DIR
-    slug = f"qwen4-35b-a3b-{args.pack_type}-{args.mode}-cii-v4-{args.qwen_effort}"
+    slug = f"qwen4-35b-a3b-{args.pack_type}-{args.mode}-cii-v4-{args.qwen_effort}" + (f"-{args.tag}" if args.tag else "")
     out_dir = Path(args.output_dir).expanduser() if args.output_dir else (HOME / "qwen4-m5/vulcanbench_runs" / slug)
     out_dir.mkdir(parents=True, exist_ok=True)
     therm_jsonl = RES_DIR / f"{slug}.thermal.jsonl"
     therm_sum = RES_DIR / f"{slug}.thermal-summary.json"
 
     scmd = [
-        "splash", "serve",
+        args.splash_bin, "serve",
         "--model", model_id,
         "--model-dir", str(model_dir),
         "--draft-model", str(DRAFT_DIR),
         "--served-model-name", "qwen4-35b-a3b",
         "--host", "127.0.0.1", "--port", "8895", "--no-webui",
         "--weights", "original", "--kv-format", "bf16", "--state-format", "fp32",
-        "--cached-states", "exact", "--activations", "auto",
+        "--cached-states", "exact", "--activations", args.activations,
         "--ple-memory", "off", "--expert-memory", "off",
         "--max-memory", args.max_memory,
-        "--max-context", "1048576", "--verify-rows", "all",
+        "--max-context", str(args.max_context), "--verify-rows", "all",
         "--reasoning-effort", args.qwen_effort,
         "--thinking-token-budget", "32768", "--thinking-end-text", WRAPUP_END,
-        "--max-concurrent-requests", str(min(max(args.concurrency, 4), 8)),
+        "--max-concurrent-requests", str(min(max(args.concurrency, 4), 32)),
         "--queue-size", "128", "--idle-release", "off",
         "--sampling-default", "temperature=1.0",
         "--sampling-default", "top_p=0.95",
         "--sampling-default", "top_k=20",
     ]
+    if args.strict_thinking:
+        scmd.append("--strict-thinking")
     if args.mode == "loop_t3":
         scmd += ["--loop-adapter", str(LOOP_T3)]
+        if args.loop_cd_omega is not None:
+            scmd += ["--loop-cd-omega", str(args.loop_cd_omega)]
+        if args.loop_cd_ref is not None:
+            scmd += ["--loop-cd-ref", args.loop_cd_ref]
 
     ls = open(f"/tmp/vulcan_{slug}_splash.log", "w")
     lp = open(f"/tmp/vulcan_{slug}_proxy.log", "w")

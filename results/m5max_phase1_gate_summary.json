@@ -1,0 +1,50 @@
+{
+  "m5max_af8g64_int8kv_auto": {
+    "passed": 50,
+    "total": 51,
+    "pct": 98.04,
+    "by_suite": {
+      "code": "7/8",
+      "math": "10/10",
+      "mcq": "12/12",
+      "instruction_following": "8/8",
+      "tools": "6/6",
+      "vision": "1/1",
+      "multi_needle": "6/6"
+    },
+    "prefill_27k_server_tps": 11359.21,
+    "prefill_27k_ttft_s": 2.3831,
+    "prefill_80k_server_tps": 10670.65,
+    "prefill_80k_ttft_s": 7.5772,
+    "speed": {
+      "code_512": 343.25,
+      "prose_512": 213.23,
+      "json_512": 338.82,
+      "thinking_768": 265.27
+    }
+  },
+  "m5max_hybrid_bf16_mxfp8": {
+    "passed": 51,
+    "total": 51,
+    "pct": 100.0,
+    "by_suite": {
+      "code": "8/8",
+      "math": "10/10",
+      "mcq": "12/12",
+      "instruction_following": "8/8",
+      "tools": "6/6",
+      "vision": "1/1",
+      "multi_needle": "6/6"
+    },
+    "prefill_27k_server_tps": 9120.55,
+    "prefill_27k_ttft_s": 2.9645,
+    "prefill_80k_server_tps": 8454.61,
+    "prefill_80k_ttft_s": 9.5522,
+    "speed": {
+      "code_512": 276.38,
+      "prose_512": 169.27,
+      "json_512": 286.61,
+      "thinking_768": 210.35
+    }
+  }
+}

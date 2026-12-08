@@ -1,0 +1,212 @@
+{
+  "w000_first": {
+    "nothink": {
+      "summary": {
+        "intel_passed": 46,
+        "intel_total": 51,
+        "intel_pct": 90.2,
+        "by_suite": {
+          "code": "8/8",
+          "math": "9/10",
+          "mcq": "10/12",
+          "instruction_following": "8/8",
+          "tools": "4/6",
+          "vision": "1/1",
+          "multi_needle": "6/6"
+        },
+        "wall_s": 80.4
+      },
+      "code_512_tps": 161.83,
+      "json_512_tps": 176.28,
+      "thinking_768_tps": 148.16
+    },
+    "think": {
+      "summary": {
+        "intel_passed": 51,
+        "intel_total": 51,
+        "intel_pct": 100.0,
+        "by_suite": {
+          "code": "8/8",
+          "math": "10/10",
+          "mcq": "12/12",
+          "instruction_following": "8/8",
+          "tools": "6/6",
+          "vision": "1/1",
+          "multi_needle": "6/6"
+        },
+        "wall_s": 133.3
+      },
+      "code_512_tps": 173.77,
+      "json_512_tps": 171.44,
+      "thinking_768_tps": 145.91
+    }
+  },
+  "w010_first": {
+    "nothink": {
+      "summary": {
+        "intel_passed": 47,
+        "intel_total": 51,
+        "intel_pct": 92.16,
+        "by_suite": {
+          "code": "8/8",
+          "math": "9/10",
+          "mcq": "10/12",
+          "instruction_following": "8/8",
+          "tools": "5/6",
+          "vision": "1/1",
+          "multi_needle": "6/6"
+        },
+        "wall_s": 76.2
+      },
+      "code_512_tps": 174.41,
+      "json_512_tps": 176.98,
+      "thinking_768_tps": 140.55
+    },
+    "think": {
+      "summary": {
+        "intel_passed": 50,
+        "intel_total": 51,
+        "intel_pct": 98.04,
+        "by_suite": {
+          "code": "7/8",
+          "math": "10/10",
+          "mcq": "12/12",
+          "instruction_following": "8/8",
+          "tools": "6/6",
+          "vision": "1/1",
+          "multi_needle": "6/6"
+        },
+        "wall_s": 124.9
+      },
+      "code_512_tps": 169.78,
+      "json_512_tps": 173.8,
+      "thinking_768_tps": 157.16
+    }
+  },
+  "w015_first": {
+    "nothink": {
+      "summary": {
+        "intel_passed": 48,
+        "intel_total": 51,
+        "intel_pct": 94.12,
+        "by_suite": {
+          "code": "8/8",
+          "math": "10/10",
+          "mcq": "10/12",
+          "instruction_following": "8/8",
+          "tools": "5/6",
+          "vision": "1/1",
+          "multi_needle": "6/6"
+        },
+        "wall_s": 77.5
+      },
+      "code_512_tps": 171.43,
+      "json_512_tps": 168.44,
+      "thinking_768_tps": 139.29
+    },
+    "think": {
+      "summary": {
+        "intel_passed": 50,
+        "intel_total": 51,
+        "intel_pct": 98.04,
+        "by_suite": {
+          "code": "7/8",
+          "math": "10/10",
+          "mcq": "12/12",
+          "instruction_following": "8/8",
+          "tools": "6/6",
+          "vision": "1/1",
+          "multi_needle": "6/6"
+        },
+        "wall_s": 132.6
+      },
+      "code_512_tps": 166.38,
+      "json_512_tps": 173.07,
+      "thinking_768_tps": 127.48
+    }
+  },
+  "w015_prev": {
+    "nothink": {
+      "summary": {
+        "intel_passed": 48,
+        "intel_total": 51,
+        "intel_pct": 94.12,
+        "by_suite": {
+          "code": "8/8",
+          "math": "10/10",
+          "mcq": "10/12",
+          "instruction_following": "8/8",
+          "tools": "5/6",
+          "vision": "1/1",
+          "multi_needle": "6/6"
+        },
+        "wall_s": 80.7
+      },
+      "code_512_tps": 166.88,
+      "json_512_tps": 163.48,
+      "thinking_768_tps": 125.85
+    },
+    "think": {
+      "summary": {
+        "intel_passed": 51,
+        "intel_total": 51,
+        "intel_pct": 100.0,
+        "by_suite": {
+          "code": "8/8",
+          "math": "10/10",
+          "mcq": "12/12",
+          "instruction_following": "8/8",
+          "tools": "6/6",
+          "vision": "1/1",
+          "multi_needle": "6/6"
+        },
+        "wall_s": 134.1
+      },
+      "code_512_tps": 174.39,
+      "json_512_tps": 170.48,
+      "thinking_768_tps": 134.47
+    }
+  },
+  "w025_first": {
+    "nothink": {
+      "summary": {
+        "intel_passed": 46,
+        "intel_total": 51,
+        "intel_pct": 90.2,
+        "by_suite": {
+          "code": "8/8",
+          "math": "9/10",
+          "mcq": "10/12",
+          "instruction_following": "7/8",
+          "tools": "5/6",
+          "vision": "1/1",
+          "multi_needle": "6/6"
+        },
+        "wall_s": 77.9
+      },
+      "code_512_tps": 163.35,
+      "json_512_tps": 179.62,
+      "thinking_768_tps": 126.64
+    },
+    "think": {
+      "summary": {
+        "intel_passed": 51,
+        "intel_total": 51,
+        "intel_pct": 100.0,
+        "by_suite": {
+          "code": "8/8",
+          "math": "10/10",
+          "mcq": "12/12",
+          "instruction_following": "8/8",
+          "tools": "6/6",
+          "vision": "1/1",
+          "multi_needle": "6/6"
+        },
+        "wall_s": 132.5
+      },
+      "code_512_tps": 166.85,
+      "json_512_tps": 174.65,
+      "thinking_768_tps": 126.95
+    }
+  }
+}
