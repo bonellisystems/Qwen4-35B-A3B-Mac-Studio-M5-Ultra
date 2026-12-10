@@ -15,7 +15,7 @@ MODE="${1:-hybrid}"
 shift || true
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-SPLASH="${SPLASH_BIN:-$HOME/bonelli-splash-m5/build/splash}"
+SPLASH="${SPLASH_BIN:-$HOME/bonelli-splash-m5/splash}"
 RECORDER="$SCRIPT_DIR/record_voxel_race.mjs"
 CONFIG="${VOXEL_RACE_CONFIG:-$HOME/tools/voxel-race/configs/qwen4-m5-ultra.local.json}"
 OUT_DIR="${VOXEL_RACE_OUT_DIR:-$SCRIPT_DIR/../media/voxel-race}"

@@ -3,4 +3,6 @@ __pycache__/
 .venv/
 logs/
 *.jsonl
+*.mp4
+media/voxel-race/*-splash.log
 .DS_Store
