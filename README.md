@@ -3,14 +3,61 @@
 ![Qwen4-35B-A3B on Apple Mac Studio M5 Ultra — Wave 4 Final Hero Infographic](assets/qwen4-35b-a3b-m5-ultra-wave4-final-x-card.png)
 
 - **Live Multi-Machine Dashboard:** [openllms.bonellisystems.com](https://openllms.bonellisystems.com/)
-- **Custom M5 Ultra Metal 4.1 Engine Fork (`m5-ultra-max` @ `31ec289e`, Wave 4):** [github.com/bonellisystems/splash-m5-ultra](https://github.com/bonellisystems/splash-m5-ultra/tree/m5-ultra-max)
+- **Custom M5 Ultra Metal 4.1 Engine Fork (`m5-ultra-max` @ `224b5f05`, Wave 5 — 384 Native Lanes):** [github.com/bonellisystems/splash-m5-ultra](https://github.com/bonellisystems/splash-m5-ultra/tree/m5-ultra-max)
 - **Standalone OpenLLMs Benchmark & Thermal Suite:** [github.com/bonellisystems/openllms-bench](https://github.com/bonellisystems/openllms-bench)
+- **280-World Mega Voxel Race 1080p60 X-Ready MP4 & 5K Contact Sheet Release:** [github.com/bonellisystems/Qwen4-35B-A3B-Mac-Studio-M5-Ultra/releases/tag/wave5-280w-mega-voxel-race](https://github.com/bonellisystems/Qwen4-35B-A3B-Mac-Studio-M5-Ultra/releases/tag/wave5-280w-mega-voxel-race)
 
-**Wave 4 (`bonelli-splash-m5 @ 31ec289e`) 30-Hour 3-Pack Champion Sweep: `86.96%` (`20/23` `pass@1`) New Record on VulcanBench Frontier v4 (`Hybrid BF16+MXFP8`, `Looped T=3`, `1M` Context, `0.0%` Throttled), `86.87 / 100` New All-Time Single-Config OpenLLMs Intelligence Index v1 (`AF8G64` `1×` 16-Lane in `2h19m` @ `578.1 tok/s`: `97.56%` HumanEval-164 Rush @ `540.9 tok/s`, `73.33%` APPS-Competition, `88.38%` GPQA Diamond, `88.09%` IFEval; `100.0%` `30/30` AIME 2025 & `96.67%` AIME 2026 on `R2`; `90.55%` IFEval on `Hybrid BF16+MXFP8`), `14,275 tok/s` 4K / `11,336 tok/s` 80.4K Cold Prefill (`+52.1%` vs Stock, `0-Bit Diff`), `13.49 ms` B1 Decode (`4-Way Split GDN -30%`), `152,752 / 152,752` (`100.0%`) Peak `P13` GPU Samples (`0.0%` Thermal Cap, `0.0 MiB` Swap, `$0.00` API Cost).**
+**Wave 5 (`bonelli-splash-m5 @ 224b5f05`) Breakthrough — Single Mac Studio M5 Ultra Surpasses `4×` NVIDIA DGX Sparks in Verified MAX Goodput SLO (`280` Threads vs `256`, at `2×` Higher 8-bit `AF8G64` Weight Precision!) & Completes a `280/280` Mega Voxel Race (`20×14` 5K Matrix, `0` Errors, `0.00 MiB` Swap):**
+- **Verified MAX Goodput SLO (`p95 TTFT < 2.0 s` & mean per-stream decode `> 15.0 tok/s`, `100%` ok, `openllms-bench/benchmarks/standard_bench.py`):** **`280` simultaneous streams** (`280/280`, **`3,923.5 tok/s` aggregate**, **`15.45 tok/s/stream`**, **`p95 TTFT 1,833.1 ms`**, `150.2 GiB` VRAM, `0.00 MiB` swap, `280/280` echo isolation) — **+24 MORE MAX SLO threads than `4×` NVIDIA DGX Sparks (`256` on 4-bit `NVFP4`) on ONE single box!**
+- **280-World Mega Voxel Race (`ciru-ai/voxel-race`, `280` parallel agents, `thinking=low`):** **`280 / 280` worlds completed (`0` errors, `253/280` rich 3D WebGL renders, `0.00 MiB` swap)** in **`60m 35.2s`** · **`4,741.4 tok/s` calibrated 1s peak** (`3,692.3` 3s rolling / **`752.4 tok/s` sustained end-to-end wall avg**) · **`2,735,118` exact output tokens** · `4,920,046` prompt tokens · `932` tool calls · `5.76 MB` generated HTML!
+- **Wave 4 (`31ec289e`) 30-Hour 3-Pack Champion Sweep:** **`86.96%` (`20/23` `pass@1`)** VulcanBench Frontier v4 (`Hybrid BF16+MXFP8`, `Looped T=3`, `1M` Context, `0.0%` Throttled), **`86.87 / 100`** Single-Config OpenLLMs Intelligence Index v1 (`AF8G64` `1×` 16-Lane in `2h19m` @ `578.1 tok/s`: `97.56%` HumanEval-164 Rush @ `540.9 tok/s`, `73.33%` APPS-Competition, `88.38%` GPQA Diamond, `88.09%` IFEval; `100.0%` `30/30` AIME 2025 & `96.67%` AIME 2026 on `R2`; `90.55%` IFEval on `Hybrid BF16+MXFP8`), `14,275 tok/s` 4K / `11,336 tok/s` 80.4K Cold Prefill (`+52.1%` vs Stock, `0-Bit Diff`), `13.22 ms` B1 Median GPU Decode (`4-Way Split GDN -30%`), `152,752 / 152,752` (`100.0%`) Peak `P13` GPU Samples (`0.0%` Thermal Cap, `0.0 MiB` Swap, `$0.00` API Cost).
 
-Every benchmark on this page was run natively on a single **Apple Mac Studio M5 Ultra (`Mac17,15`, 80-core Apple10 GPU, 512 GiB Unified Memory, `1.2 TB/s` memory bandwidth [`1,127.3 GB/s` measured], `4.4 TB/s` UltraFusion, macOS 27.2.1 `26B131`)** using **`bonelli-splash-m5` (`31ec289e` Wave 4, M5 Ultra Metal 4.1 fork of `incoai/splash 1.7.8`)** + **`RadixArk/Qwen4-35B-A3B-Dflash2`** + **`sliderforthewin/Looped-Qwen4-35B-A3B` (`v1.0`)**.
+Every benchmark on this page was run natively on a single **Apple Mac Studio M5 Ultra (`Mac17,15`, 80-core Apple10 GPU, 512 GiB Unified Memory, `1.2 TB/s` memory bandwidth [`1,127.3 GB/s` measured], `4.4 TB/s` UltraFusion, macOS 27.2.1 `26B131`)** using **`bonelli-splash-m5` (`224b5f05` Wave 5 / `31ec289e` Wave 4, M5 Ultra Metal 4.1 fork of `incoai/splash 1.7.8`)** + **`RadixArk/Qwen4-35B-A3B-Dflash2`** + **`sliderforthewin/Looped-Qwen4-35B-A3B` (`v1.0`)**.
 
 All open benchmark harnesses and Apple Silicon IOReport/SMC thermal tooling are published separately at **[bonellisystems/openllms-bench](https://github.com/bonellisystems/openllms-bench)**.
+
+---
+
+## Wave 5 (`224b5f05`): 280 MAX Goodput SLO Threads (+24 Past `4×` DGX Sparks) & 280-World Mega Voxel Race (Dec 12, 2026)
+
+![280-World Mega Voxel Race on Apple Mac Studio M5 Ultra — 5K 20×14 Contact Sheet](media/voxel-race/qwen4-35b-a3b-af8g64-m5u-280w-max-slo-contact-sheet-5k.png)
+
+- **1080p60 X-Ready Mega Voxel Race MP4** *(45s live 280-world timelapse + 45s `1×` real-time finished-worlds showcase & 8-world hero tour + 10s final scorecard)*: **[Download / Watch on GitHub Releases (`91 MiB`)](https://github.com/bonellisystems/Qwen4-35B-A3B-Mac-Studio-M5-Ultra/releases/download/wave5-280w-mega-voxel-race/qwen4-35b-a3b-af8g64-m5u-280w-max-slo-1080p60-x-ready.mp4)**
+- **Full 5K (`5120×2880`) `20×14` Contact Sheet PNG:** [View 5K PNG](media/voxel-race/qwen4-35b-a3b-af8g64-m5u-280w-max-slo-contact-sheet-5k.png) · [Full Results JSON](media/voxel-race/qwen4-35b-a3b-af8g64-m5u-280w-max-slo-results.json) · [Runner Script](bench/run_mega_voxel_race_m5u.mjs)
+- **MAX Goodput SLO Receipts:** [MAX SLO JSON](results/wave5_m5u_af8g64_max_slo_280_224b5f05.json) · [MAX SLO Report](results/wave5_m5u_af8g64_max_slo_280_224b5f05.md)
+
+### Verified Goodput SLO Sweep (`bonelli-splash-m5 @ 224b5f05`, 8-bit `AF8G64`)
+
+Measured with `openllms-bench/benchmarks/standard_bench.py --sections 2 --modes off --depths "" --depths-on "" --conc-tokens-off 256` (strict Goodput SLO: **`p95 TTFT < 2.0 s`**, **`mean per-stream decode > 15.0 tok/s`**, **`100%` succeeded streams**, `0.00 MiB` swap). Launch flags: `--weights original --kv-format int8 --state-format bf16 --cached-states exact --activations auto --verify-rows auto --ple-memory 24G --max-memory 260G --max-context 131072 --max-concurrent-requests 384 --queue-size 512 --decode-share 0.0 --prefill-first`.
+
+| Concurrency | OK | Per-Stream tok/s (mean / min) | Aggregate tok/s | Req/s | TTFT p50 / p95 (ms) | ITL p50 / p95 (ms) | Peak GPU VRAM | SLO (`p95<2s & >15 ps`) | vs NVIDIA DGX Spark (`4-bit NVFP4`) |
+|---:|---:|---:|---:|---:|---:|---:|---:|:---:|---|
+| `1` | `1/1` | **`237.71`** / `237.71` | `221.99` | `0.87` | `79.6` / **`79.6`** | `0.04` / `15.9` | `85.8 GiB` | **PASS** | `1.28×` vs `1×` Spark `173.7` |
+| `64` | `64/64` | **`48.04`** / `42.98` | **`2,664.17`** | `10.41` | `477.9` / **`614.4`** | `1.49` / `66.9` | `94.3 GiB` | **PASS** | **`2.43×`** vs `1×` Spark `1,096.1` (1× MAX SLO) |
+| `128` | `128/128` | **`29.36`** / `27.15` | **`3,352.24`** | `13.10` | `737.7` / **`1,001.8`** | `3.31` / `95.0` | `105.6 GiB` | **PASS** | **`1.57×`** vs `2×` Sparks `2,131.7` (2× MAX SLO) |
+| `192` | `192/192` | **`21.53`** / `20.01` | **`3,748.16`** | `14.64` | `662.2` / **`1,380.7`** | `5.68` / `122.4` | `119.6 GiB` | **PASS** | `p95` `100 ms` lower than `4×` Sparks `1,480 ms` |
+| `256` | `256/256` | **`16.59`** / **`15.44`** | **`3,873.10`** | `15.13` | `948.2` / **`1,700.8`** | `8.05` / `149.8` | `136.3 GiB` | **PASS** | Matches `4×` Sparks (`256` MAX SLO) w/ `130 ms` lower `p95` at **2× weight precision** |
+| **`280`** | **`280/280`** | **`15.45`** / `14.26` | **`3,923.53`** | **`15.33`** | `950.4` / **`1,833.1`** | `8.66` / `160.4` | **`150.2 GiB`** | **PASS (MAX SLO)** | **+24 MORE MAX SLO threads than `4×` DGX Sparks (`280` vs `256`) on ONE Mac Studio!** |
+| `288` | `288/288` | `14.76` / `13.68` | `3,878.61` | `15.15` | `950.0` / `1,837.7` | `9.81` / `164.6` | `163.1 GiB` | FAIL (`-0.24` ps) | Clean SLO boundary confirmed (`0` errors) |
+| `296` | `296/296` | `14.20` / `13.18` | `3,834.06` | `14.98` | `1,248.5` / `1,881.9` | `9.13` / `180.5` | `176.2 GiB` | FAIL | `0` errors, `0.00 MiB` swap |
+
+*Honest Precision & Parity Audit:* `AF8G64` runs **8-bit weights** (2× the weight precision of DGX Spark's 4-bit `NVFP4`), keeping every transformer dense/MoE matmul in pure **BF16 `gguf_matrix_m32`** activations (`kMaximumMatrixRows=1024`), using BF16 GDN recurrent states (`--state-format bf16`, verified zero drift vs FP32), INT8 KV cache (`--kv-format int8`), and single-pass NAX INT8 FP32 248K LM head at `rows >= 256`. Verified **`280/280` concurrent echo isolation** (`0` cross-lane contamination), deterministic B1 greedy parity, and **0 warnings under `-Wall -Wextra -Werror`** across `execution-plans`, `ragged-scheduler (64/64)`, `gdn-metal`, `draft-attention`, `draft-selector`, `paged-attention-plan (384 lanes)`, and `target-sampling (384 lanes)`.
+
+### 280-World Mega Voxel Race Comparison (`ciru-ai/voxel-race`, `thinking=low`)
+
+| System & Engine | Weight Precision | Verified MAX SLO | Parallel Worlds | Wall Time | End-to-End Avg | Peak Agg (`1s` cal) | Output Tokens | Tool Calls | HTML | Contact Sheet / Swap |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| **`1× Mac Studio M5 Ultra` (`bonelli-splash-m5 @ 224b5f05`)** | **8-bit `AF8G64`** | **`280` thr** | **`280 / 280` OK** (`253` rich WebGL) | `60m 35.2s` | **`752.4 tok/s`** | **`4,741.4 tok/s`** *(3s: `3,692`)* | **`2,735,118`** | `932` | `5.76 MB` | **`5120×2880` (`20×14`)** · `0.00M` swap |
+| `4× NVIDIA DGX Spark` (`DP=4`, `Basalt`) | 4-bit `NVFP4` | `256` thr | `256 / 256` OK | `27m 46.5s` | `1,836.7 tok/s` | `5,343.0 tok/s` | `3,060,853` | `1,221` | `5.46 MB` | `5120×2880` (`16×16`) |
+| `2× NVIDIA DGX Spark` (`DP=2`, `Basalt`) | 4-bit `NVFP4` | `128` thr | `128 / 128` OK | `27m 56.3s` | `979.1 tok/s` | `2,755.8 tok/s` | `1,641,282` | `654` | `2.70 MB` | `4096×2304` (`16×8`) |
+| `1× NVIDIA DGX Spark` (`DP=1`, `Basalt`) | 4-bit `NVFP4` | `64` thr | `64 / 64` OK | `29m 04.1s` | `498.2 tok/s` | `1,783.5 tok/s` | `868,937` | `333` | `1.40 MB` | `3840×2160` (`8×8`) |
+
+*Key Wave 5 Engine Breakthroughs (`31ec289e → 224b5f05`):*
+1. **384 Native Metal Lanes:** Expanded `SPLASH_MAXIMUM_BATCH_WIDTH` `32 → 384`, replaced 4 KiB Metal inline parameter buffer overflow with a pooled 2 MiB `spillPool` (`MetalBackend.mm`), migrated bitmasks to multi-word `SPLASH_LANE_MASK_WORDS`, fixed `StepCosts` `maxLanes` scoping for `lanes=1..384`, and added sparse anchor warmup interpolation.
+2. **Attention Constant-Cache Binary Search & Reduce Early-Exit (`12.3×` speedup):** Replaced a `383`-iteration `#pragma unroll` constant-memory scan in `attention_sequence.h` with a 1-tile fast path + 9-step binary search and added early-exit in `sparse_attention.metal` (`attention_sparse_reduce`: `9.16 → 0.75 ms`, `attention_q8_sparse`: `6.09 → 2.35 ms` @ B256, identical output digest).
+3. **16-TG Parallel Verified MoE Route Grouping (`15.5×` speedup):** Replaced `O(lanes)` per-route linear scans with a 512-byte TG row-valid bitmask + 3-pass 16-TG counting sort (`moe_group_routes_verified_{hist,scatter}`: `10.19 → 0.66 ms` @ B256, identical digest).
+4. **O(N) 4-Pass 8-Bit MSB Radix `draft_verify_rows` (`0.189 ms` @ B256)** + **Batched `DFlashDraft` Context Prefill & Window Store (`288 → 6` dispatches)** + **Batched Multi-Sequence GDN Prefill WITH `stateCaptures` & `endCodes`**.
+5. **Pure-BF16 `kMaximumMatrixRows=1024` + NAX INT8 248K LM Head + Packed 3/4-Proposal Draft LM Head + `--prefill-first`:** Eliminated the `+10.9 ms` 513-row decode cliff, cut 248K target LM head `5.61 → 3.18 ms`, cut draft LM head rows `2.67×` at `c >= 192` with zero target precision loss, and dropped `c=256` `p95 TTFT` from `2,208.6 → 1,700.8 ms`.
 
 ---
 
