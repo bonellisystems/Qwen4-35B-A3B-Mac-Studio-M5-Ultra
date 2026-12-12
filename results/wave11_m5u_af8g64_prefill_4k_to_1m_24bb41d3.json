@@ -1,0 +1,77 @@
+{
+  "commit": "24bb41d3",
+  "cold_sweep_4k_128k": [
+    {
+      "label": "4K",
+      "prompt_tokens": 4082,
+      "cached_tokens": 0,
+      "ttft_s": 0.2988,
+      "prefill_tps": 13661.5,
+      "hit": true,
+      "vram_gib": 61.29
+    },
+    {
+      "label": "8K",
+      "prompt_tokens": 7880,
+      "cached_tokens": 0,
+      "ttft_s": 0.5876,
+      "prefill_tps": 13410.4,
+      "hit": true,
+      "vram_gib": 61.41
+    },
+    {
+      "label": "32K",
+      "prompt_tokens": 29282,
+      "cached_tokens": 0,
+      "ttft_s": 2.3377,
+      "prefill_tps": 12526.1,
+      "hit": true,
+      "vram_gib": 61.78
+    },
+    {
+      "label": "128K",
+      "prompt_tokens": 129478,
+      "cached_tokens": 0,
+      "ttft_s": 10.8478,
+      "prefill_tps": 11935.9,
+      "hit": true,
+      "vram_gib": 63.11
+    }
+  ],
+  "ctx_1m_cold": {
+    "prompt_tokens": 1018960,
+    "cached_tokens": 0,
+    "completion_tokens": 160,
+    "ttft_s": 125.6956,
+    "gen_s": 0.9255,
+    "total_s": 126.6211,
+    "prefill_tps": 8106.6,
+    "decode_tps": 171.8,
+    "mem": {
+      "vram_gib": 73.83,
+      "swap_mib": 0.0
+    },
+    "needles_passed": 3,
+    "needles_total": 3,
+    "hits": {
+      "alpha": true,
+      "beta": true,
+      "gamma": true
+    }
+  },
+  "ctx_1m_warm": {
+    "prompt_tokens": 1018934,
+    "cached_tokens": 1018880,
+    "completion_tokens": 8,
+    "ttft_s": 0.1576,
+    "gen_s": 0.0653,
+    "total_s": 0.2229,
+    "prefill_tps": 6466249.0,
+    "decode_tps": 107.2,
+    "mem": {
+      "vram_gib": 73.86,
+      "swap_mib": 0.0
+    },
+    "hit": true
+  }
+}

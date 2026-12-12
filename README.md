@@ -3,11 +3,18 @@
 ![Qwen4-35B-A3B on Apple Mac Studio M5 Ultra — Wave 4 Final Hero Infographic](assets/qwen4-35b-a3b-m5-ultra-wave4-final-x-card.png)
 
 - **Live Multi-Machine Dashboard:** [openllms.bonellisystems.com](https://openllms.bonellisystems.com/)
-- **Custom M5 Ultra Metal 4.1 Engine Fork (`m5-ultra-max` @ `224b5f05`, Wave 5 — 384 Native Lanes):** [github.com/bonellisystems/splash-m5-ultra](https://github.com/bonellisystems/splash-m5-ultra/tree/m5-ultra-max)
+- **Custom M5 Ultra Metal 4.1 Engine Fork (`m5-ultra-max` @ `24bb41d3`, Waves 6–11 — 384 Native Lanes):** [github.com/bonellisystems/splash-m5-ultra](https://github.com/bonellisystems/splash-m5-ultra/tree/m5-ultra-max)
+- **Zero-GIL C++20 macOS `kqueue` Gateway (`router-cpp/`):** [router-cpp/qwen4_m5_gateway.cpp](router-cpp/qwen4_m5_gateway.cpp) (`95 KiB`, `0` deps, `7/7` tests PASS @ `516K–594K SSE/s`, `3.5–8.0 MiB` RSS)
 - **Standalone OpenLLMs Benchmark & Thermal Suite:** [github.com/bonellisystems/openllms-bench](https://github.com/bonellisystems/openllms-bench)
 - **280-World Mega Voxel Race 1080p60 X-Ready MP4 & 5K Contact Sheet Release:** [github.com/bonellisystems/Qwen4-35B-A3B-Mac-Studio-M5-Ultra/releases/tag/wave5-280w-mega-voxel-race](https://github.com/bonellisystems/Qwen4-35B-A3B-Mac-Studio-M5-Ultra/releases/tag/wave5-280w-mega-voxel-race)
 
-**Wave 5 (`bonelli-splash-m5 @ 224b5f05`) Breakthrough — Single Mac Studio M5 Ultra Surpasses `4×` NVIDIA DGX Sparks in Verified MAX Goodput SLO (`280` Threads vs `256`, at `2×` Higher 8-bit `AF8G64` Weight Precision!) & Completes a `280/280` Mega Voxel Race (`20×14` 5K Matrix, `0` Errors, `0.00 MiB` Swap):**
+**Waves 6–11 (`bonelli-splash-m5 @ 24bb41d3`) + Zero-GIL C++20 `kqueue` Gateway — `288` MAX Goodput SLO Threads (`+32` vs `4×` DGX Sparks), `4,008.1 tok/s` SLO (`4,030.0` Peak), `+20.7%` Faster `1.02M` Cold Prefill (`8,106.6 tok/s`, `125.7s`), `51/51 (100%)` Parity & `5/5` Tool Audit:**
+- **Verified MAX Goodput SLO (`p95 TTFT < 2.0 s` & mean per-stream decode `> 15.0 tok/s`, `100%` ok, `0.00 MiB` swap, through C++20 `kqueue` gateway):** **`288` simultaneous streams** (`288/288`, `3,963.3 tok/s`, `15.1 tok/s/stream`, `p95 TTFT 1,844.5 ms`, `174.7 GiB` VRAM, **`0/288` cross-lane contamination**) — **+8 MORE than Wave 5 (`280`) and +32 MORE than `4×` NVIDIA DGX Sparks (`256` on 4-bit `NVFP4`) on ONE single Mac Studio at 2× weight precision (`AF8G64`)!**
+- **Broke `4,000+ tok/s` under Full Goodput SLO:** **`4,008.1 tok/s` at `c=280`** (`15.66 ps`, `1,839.4 ms` p95 — `+84.6 tok/s` vs Wave 5) · **`4,030.0 tok/s` peak aggregate at `c=312`** (`312/312` OK) · **`3,962.9 tok/s` at `c=256`** (`16.9–17.0 ps`, **`1,605.0 ms` p95 = `-205 ms` lower than `4×` Sparks' `1,810 ms`**) · **`3,547.4 tok/s` at `c=128`** (`+195.2 tok/s`, `-132.2 ms` p95) · **`2,701.2 tok/s` at `c=64`** (`-148.3 ms` p95) · **`260.4 ps / 241.1 agg` at `c=1`** (`+9.5%`).
+- **Cold Prefill Records (`4K → 1.02M`, `100%` needle recall, through C++20 gateway):** **`13,661.5 tok/s`** live `4K` (`14,600 tok/s` / `280.5 ms` GPU fused) · **`13,410.4 tok/s`** live `8K` · **`12,597.1 tok/s`** `26.9K` (`3/3` needles, `+9.6%`) · **`12,526.1 tok/s`** live `32K` (`13,429 tok/s` / `2,440.1 ms` GPU fused, `-141 ms` vs Wave 5) · **`12,042.4 tok/s`** `80.4K` (`3/3` needles, `+11.8%`) · **`11,935.9 tok/s`** `129.5K` (`10.85s`, `hit=True`, `63.1 GiB`) · **`8,106.6 tok/s` at `1.02M` (`1,018,960` tok in `125.70s` — `+20.7%` / `-23.9s` faster than Wave 5's `149.6s`**, `3/3` cold needles, `157.6 ms` warm hit on `1,018,880` cached tokens, `171.8 tok/s` 1M decode, `73.8 GiB` VRAM, `0.00 MiB` swap).
+- **Zero-Compromise Intelligence & Engine Verification:** **`51 / 51 (100.0%)`** `bench_qwen4_51.py` through C++20 gateway (`8/8` code, `10/10` math, `12/12` MCQ, `8/8` IF, `6/6` tools, `1/1` vision in `0.185s`, `6/6` multi-needle), **`5 / 5 (100%)`** `tool_audit.py` (OpenAI + Anthropic `/v1/messages` + SSE + strict `json_schema`, `0` leaks), and **5/5** C++/Metal engine suites PASS with `0` warnings under `-Wall -Wextra -Werror` (`execution-plans`, `ragged-scheduler` 64/64, `draft-selector`, `gdn-metal`, `paged-attention-plan` full GPU oracle).
+
+**Wave 5 (`bonelli-splash-m5 @ 224b5f05`) Baseline Highlights:**
 - **Verified MAX Goodput SLO (`p95 TTFT < 2.0 s` & mean per-stream decode `> 15.0 tok/s`, `100%` ok, `openllms-bench/benchmarks/standard_bench.py`):** **`280` simultaneous streams** (`280/280`, **`3,923.5 tok/s` aggregate**, **`15.45 tok/s/stream`**, **`p95 TTFT 1,833.1 ms`**, `150.2 GiB` VRAM, `0.00 MiB` swap, `280/280` echo isolation) — **+24 MORE MAX SLO threads than `4×` NVIDIA DGX Sparks (`256` on 4-bit `NVFP4`) on ONE single box!**
 - **280-World Mega Voxel Race (`ciru-ai/voxel-race`, `280` parallel agents, `thinking=low`):** **`280 / 280` worlds completed (`0` errors, `253/280` rich 3D WebGL renders, `0.00 MiB` swap)** in **`60m 35.2s`** · **`4,741.4 tok/s` calibrated 1s peak** (`3,692.3` 3s rolling / **`752.4 tok/s` sustained end-to-end wall avg**) · **`2,735,118` exact output tokens** · `4,920,046` prompt tokens · `932` tool calls · `5.76 MB` generated HTML!
 - **Wave 4 (`31ec289e`) 30-Hour 3-Pack Champion Sweep:** **`86.96%` (`20/23` `pass@1`)** VulcanBench Frontier v4 (`Hybrid BF16+MXFP8`, `Looped T=3`, `1M` Context, `0.0%` Throttled), **`86.87 / 100`** Single-Config OpenLLMs Intelligence Index v1 (`AF8G64` `1×` 16-Lane in `2h19m` @ `578.1 tok/s`: `97.56%` HumanEval-164 Rush @ `540.9 tok/s`, `73.33%` APPS-Competition, `88.38%` GPQA Diamond, `88.09%` IFEval; `100.0%` `30/30` AIME 2025 & `96.67%` AIME 2026 on `R2`; `90.55%` IFEval on `Hybrid BF16+MXFP8`), `14,275 tok/s` 4K / `11,336 tok/s` 80.4K Cold Prefill (`+52.1%` vs Stock, `0-Bit Diff`), `13.22 ms` B1 Median GPU Decode (`4-Way Split GDN -30%`), `152,752 / 152,752` (`100.0%`) Peak `P13` GPU Samples (`0.0%` Thermal Cap, `0.0 MiB` Swap, `$0.00` API Cost).
@@ -15,6 +22,38 @@
 Every benchmark on this page was run natively on a single **Apple Mac Studio M5 Ultra (`Mac17,15`, 80-core Apple10 GPU, 512 GiB Unified Memory, `1.2 TB/s` memory bandwidth [`1,127.3 GB/s` measured], `4.4 TB/s` UltraFusion, macOS 27.2.1 `26B131`)** using **`bonelli-splash-m5` (`224b5f05` Wave 5 / `31ec289e` Wave 4, M5 Ultra Metal 4.1 fork of `incoai/splash 1.7.8`)** + **`RadixArk/Qwen4-35B-A3B-Dflash2`** + **`sliderforthewin/Looped-Qwen4-35B-A3B` (`v1.0`)**.
 
 All open benchmark harnesses and Apple Silicon IOReport/SMC thermal tooling are published separately at **[bonellisystems/openllms-bench](https://github.com/bonellisystems/openllms-bench)**.
+
+---
+
+## Waves 6–11 (`24bb41d3`) + Zero-GIL C++20 `kqueue` Gateway: `288` MAX Goodput SLO Threads, `4,008 tok/s` SLO (`4,030` Peak), `+20.7%` 1M Cold Prefill & `51/51` Parity (Dec 12, 2026)
+
+- **Zero-GIL C++20 macOS `kqueue` Gateway:** [router-cpp/qwen4_m5_gateway.cpp](router-cpp/qwen4_m5_gateway.cpp) · [router-cpp/README.md](router-cpp/README.md) · [router-cpp/test_gateway.py](router-cpp/test_gateway.py) (`7/7` self-tests PASS @ `516K–594K SSE/s`, `3.5–8.0 MiB` RSS; 64-slot upstream connect pacer + backoff retry absorbs macOS `somaxconn=128` bursts with `0` errors across `5,687` live requests & `1,242,965` SSE chunks, beating direct `:18891` by `+35.1 tok/s` and `-25.6 ms` p95 at `c=256`).
+- **Wave 11 Receipts:** [Full `c=1..320` SLO JSON](results/wave11_m5u_af8g64_cpp20_max_slo_24bb41d3.json) · [Clean `340G` `c=256..312` SLO JSON (`288` PASS)](results/wave11_m5u_af8g64_cpp20_340g_slo_24bb41d3.json) · [`4K → 1.02M` Cold/Warm Prefill JSON](results/wave11_m5u_af8g64_prefill_4k_to_1m_24bb41d3.json) · [`51/51` Parity JSON](results/wave11_m5u_af8g64_bench51_24bb41d3.json) · [`5/5` Tool Audit JSON](results/wave11_m5u_af8g64_tool_audit_24bb41d3.json)
+
+### Wave 5 (`224b5f05`) → Wave 11 (`24bb41d3`) + C++20 `kqueue` Gateway Delta (`AF8G64` 8-bit)
+
+| Benchmark | Wave 5 (`224b5f05`) | Wave 11 (`24bb41d3`) + C++20 `kqueue` | Delta |
+|---|---:|---:|---|
+| **MAX Goodput SLO (`p95 < 2s & >15 ps`)** | `280` streams (`3,923.5 tok/s`) | **`288` streams** (`3,963.3 tok/s`, `15.1 ps`, `1,844.5 ms` p95) | **`+8` threads (`+32` vs `4×` Sparks!)** |
+| **`c=280` Goodput SLO** | `3,923.5 tok/s` (`15.45 ps`, `1,833 ms` p95) | **`4,008.1 tok/s`** (`15.66 ps`, `1,839 ms` p95) | **`+84.6 tok/s` (broke `4,000+` SLO!)** |
+| **Peak Aggregate (`c=312`, `0` err)** | `3,923.5 tok/s` (`c=280`) | **`4,030.0 tok/s`** (`312/312` OK, `0.00M` swap) | **`+106.5 tok/s` new single-box record** |
+| **`c=256` Goodput SLO** | `3,873.1 tok/s` (`16.59 ps`, `1,701 ms` p95) | **`3,962.9 tok/s`** (`3,917.4` sweep, `16.9–17.0 ps`, **`1,605 ms` p95**) | **`+89.8 tok/s`, `-96 ms` p95 (`-205 ms` vs `4×` Sparks)** |
+| **`c=128` Goodput SLO** | `3,352.2 tok/s` (`29.36 ps`, `1,002 ms` p95) | **`3,547.4 tok/s`** (`30.74 ps`, **`870 ms` p95**) | **`+195.2 tok/s (+5.8%)`, `-132 ms` p95** |
+| **`c=64` Goodput SLO** | `2,664.2 tok/s` (`48.04 ps`, `614 ms` p95) | **`2,701.2 tok/s`** (`48.36 ps`, **`466 ms` p95**) | **`+37.0 tok/s`, `-148 ms` p95** |
+| **`c=1` Live (`standard_bench`)** | `222.0 agg / 237.7 ps` | **`241.1 agg / 260.4 ps`** | **`+9.5%` solo speed** |
+| **Cold Prefill `4K` / `8K` (live HTTP+SSE)** | `13,340` (`4K` W4) | **`13,661.5` (`4K`, `14,600` GPU) / `13,410.4` (`8K`)** | **`+2.4%` live / `280.5 ms` GPU** |
+| **Cold Prefill `26.9K` / `32K` (`3/3` / hit)** | `11,496` (`26.9K`) / `12,695` (`32K` GPU) | **`12,597.1` (`26.9K`) / `12,526.1` (`32K` live, `13,429` GPU)** | **`+9.6%` (`26.9K`), `-141 ms` (`32K` GPU)** |
+| **Cold Prefill `80.4K` / `129.5K` (`3/3` / hit)** | `10,770` (`80.4K` baseline) | **`12,042.4` (`80.4K`) / `11,935.9` (`129.5K`, `10.85s`)** | **`+11.8%` (`80.4K`)** |
+| **Cold Prefill `1.02M` (`1,018,960` tok)** | `6,715.7 tok/s` (`149.6s`) | **`8,106.6 tok/s` (`125.70s`, `3/3` cold + `157.6 ms` warm, `171.8` dec)** | **`+20.7%` (`-23.9s` faster!), `0.00M` swap** |
+| **Intelligence & Safety Gates** | `51/51` (`d=1`), `280/280` echo | **`51/51 (100%)` + `5/5 tool_audit (0 leaks)` + `0/288` cross-lane** | **Zero intelligence compromise** |
+
+*Engine Waves 6–11 Shipped (`224b5f05 → 24bb41d3`, 0 warnings under `-Wall -Wextra -Werror`, 5/5 engine test suites PASS):*
+- **Wave 6 (`20b6f559`):** 16-lane half-warp 128-bit `uint4` (`bfloat8`) BF16 GDN decode recurrence (`B1` GDN `-9.5%`, `B64` `-10.3%`, `B256` `~1,020 GB/s`).
+- **Wave 7 (`b030a969`):** Dense-only INT8 `m128` NAX decode for `N >= 1024` + dynamic occupancy (`B64` `65.0 → 57.6 ms`, `B128` `~90 → 69.9 ms`, `B256` `120.8 → 112.3 ms`; pure BF16 MoE preserved).
+- **Wave 8 (`f7ca1534`):** `4.14×` QSA block indexer (`block_indexer_score_wide` 64×32, `256`-thread select, `kPrefillScoreRows=512`), direct-device INT8 sparse attention + `fast::exp2`, direct-device `K` GDN FLA stage 1.
+- **Wave 9 (`581f50bd`):** Fused target greedy argmax LM head (`gguf_prefill_int8_m128_argmax`, lock-free 64-bit ordered-float atomic shards, 0-bit diff) + 32-lane packed draft proposals (`B64` `56.5 ms`, `B256` `110.2 ms`).
+- **Wave 10 (`2432bd29`):** Fused prefill `hyper.up` `hmix_q8` inline INT8 quantize (`-80` quantize dispatches/4K) + shared `PreparedInput` across `ple.key`/`ple.value` (`B256` min `109.6 ms`).
+- **Wave 11 (`24bb41d3`):** 64-token (16-block) aliased-TGEM INT8 Q8Q sparse attention (`stage`/`scores` aliased to `25.7 KiB` TGEM, per-row query scales, 16-lane half-warp coalesced gather; sparse attn `-17.8%` @ 4K / `-16.6%` @ 32K, `paged-attention-plan` full GPU oracle PASS).
 
 ---
 
