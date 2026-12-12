@@ -18,6 +18,10 @@ RES_DIR.mkdir(parents=True, exist_ok=True)
 
 DUCKETS_DIR = HOME / "models/qwen4/Duckets--Qwen4-35B-A3B-Splash-8bit"
 HYBRID_DIR = HOME / "models/qwen4/bonelli--Qwen4-35B-A3B-M5-BF16-MXFP8"
+R2_DIR = HOME / "models/qwen4/bonelli--Qwen4-35B-A3B-M5-BF16-AF8G64"
+AF8G64_DIR = HOME / "models/qwen4/mlx-community--Qwen4-35B-A3B-8bit"
+BF16_DIR = HOME / "models/qwen4/Qwen--Qwen4-35B-A3B"
+DEFAULT_SPLASH = str(HOME / "bonelli-splash-m5/splash")
 DRAFT_DIR = HOME / "models/qwen4/RadixArk--Qwen4-35B-A3B-Dflash2"
 LOOP_T2 = HOME / "models/qwen4/Looped-Qwen4-35B-A3B/mlx/default_t2"
 LOOP_T3 = HOME / "models/qwen4/Looped-Qwen4-35B-A3B/mlx/default_t3"
@@ -81,57 +85,85 @@ def stop_proc(p: subprocess.Popen | None) -> None:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--pack-type", choices=("duckets", "hybrid"), default="duckets")
+    ap.add_argument("--pack-type", choices=("duckets", "hybrid", "r2", "af8g64", "bf16"), default="r2")
     ap.add_argument("--mode", choices=("d1", "loop_t2", "loop_t3"), default="d1")
     ap.add_argument("--effort", default="high")
     ap.add_argument("--max-tokens", type=int, default=32768)
     ap.add_argument("--thinking-budget", type=int, default=28672)
     ap.add_argument("--apps-token-limit", type=int, default=98304)
+    ap.add_argument("--kv-format", choices=("auto", "bf16", "int8"), default="auto")
     ap.add_argument("--activations", choices=("auto", "bf16"), default="auto")
+    ap.add_argument("--strict-thinking", action="store_true")
+    ap.add_argument("--max-context", default="524288")
+    ap.add_argument("--splash-bin", default=DEFAULT_SPLASH)
     ap.add_argument("--wrapup-end", action="store_true", help="Attach clean wrap-up --thinking-end-text")
     ap.add_argument("--replicas", type=int, choices=(1, 2), default=1, help="1x direct Splash or 2x co-resident behind router")
-    ap.add_argument("--max-memory", default="", help="Per-replica Metal memory cap (default: 192G for 1x, 128G for 2x)")
-    ap.add_argument("--concurrency", type=int, default=8)
-    ap.add_argument("--tag", default="", help="Optional suffix for result slug (e.g. tb64k)")
+    ap.add_argument("--max-memory", default="", help="Per-replica Metal memory cap (default: 240G for 1x, 128G for 2x)")
+    ap.add_argument("--concurrency", type=int, default=16)
+    ap.add_argument("--tag", default="", help="Optional suffix for result slug (e.g. tb64k-w4)")
     args = ap.parse_args()
 
-    if args.pack_type == "hybrid":
-        model_id = "bonelli/Qwen4-35B-A3B-M5-BF16-MXFP8"
-        model_dir = HYBRID_DIR
-        pack_short = "hybrid-bf16-mxfp8"
-        pack_label = f"bonelli/Qwen4-35B-A3B-M5-BF16-MXFP8 (646 BF16 + MXFP8 MoE + DFlash2, {args.mode}, tb={args.thinking_budget})"
-    else:
-        model_id = "Duckets/Qwen4-35B-A3B-Splash-8bit"
-        model_dir = DUCKETS_DIR
-        pack_short = "mxfp8"
-        pack_label = f"Duckets/Qwen4-35B-A3B-Splash-8bit (MXFP8 + DFlash2, BF16 KV, FP32 GDN, {args.mode}, tb={args.thinking_budget})"
+    pack_info = {
+        "hybrid": (
+            "bonelli/Qwen4-35B-A3B-M5-BF16-MXFP8", HYBRID_DIR, "hybrid-bf16-mxfp8", "bf16",
+            f"bonelli/Qwen4-35B-A3B-M5-BF16-MXFP8 (646 BF16 + MXFP8 MoE + DFlash2, {args.mode}, tb={args.thinking_budget})",
+        ),
+        "r2": (
+            "bonelli/Qwen4-35B-A3B-M5-BF16-AF8G64", R2_DIR, "r2-bf16-af8g64", "bf16",
+            f"bonelli/Qwen4-35B-A3B-M5-BF16-AF8G64 (646 BF16 + AF8G64 MoE + DFlash2, {args.mode}, tb={args.thinking_budget})",
+        ),
+        "af8g64": (
+            "mlx-community/Qwen4-35B-A3B-8bit", AF8G64_DIR, "af8g64", "int8",
+            f"mlx-community/Qwen4-35B-A3B-8bit (AF8G64 + int8 KV + DFlash2, {args.mode}, tb={args.thinking_budget})",
+        ),
+        "bf16": (
+            "Qwen/Qwen4-35B-A3B", BF16_DIR, "pure-bf16", "bf16",
+            f"Qwen/Qwen4-35B-A3B (Pure 106GB BF16 + DFlash2, {args.mode}, tb={args.thinking_budget})",
+        ),
+        "duckets": (
+            "Duckets/Qwen4-35B-A3B-Splash-8bit", DUCKETS_DIR, "mxfp8", "bf16",
+            f"Duckets/Qwen4-35B-A3B-Splash-8bit (MXFP8 + DFlash2, BF16 KV, FP32 GDN, {args.mode}, tb={args.thinking_budget})",
+        ),
+    }
+    model_id, model_dir, pack_short, default_kv, pack_label = pack_info[args.pack_type]
+    kv_format = default_kv if args.kv_format == "auto" else args.kv_format
 
     slug = f"qwen4-35b-a3b-{pack_short}-{args.mode}-{args.effort}" + (f"-{args.tag}" if args.tag else "")
     out_json = RES_DIR / f"iq_v1_{slug}.json"
     therm_jsonl = RES_DIR / f"iq_v1_{slug}.thermal.jsonl"
     therm_sum = RES_DIR / f"iq_v1_{slug}.thermal-summary.json"
 
-    per_replica_mem = args.max_memory or ("128G" if args.replicas == 2 else "192G")
+    per_replica_mem = args.max_memory or ("128G" if args.replicas == 2 else "240G")
+    try:
+        eng_sha = subprocess.check_output(
+            ["git", "-C", str(Path(args.splash_bin).resolve().parent), "rev-parse", "--short", "HEAD"],
+            text=True, timeout=5,
+        ).strip()
+    except Exception:
+        eng_sha = "unknown"
+    engine_label = f"bonelli-splash-m5 @ {eng_sha} (Metal 4.1, {args.replicas}x)"
 
     def build_splash_cmd(port: int, max_conc: int) -> list[str]:
         c = [
-            "splash", "serve",
+            args.splash_bin, "serve",
             "--model", model_id,
             "--model-dir", str(model_dir),
             "--draft-model", str(DRAFT_DIR),
             "--served-model-name", "qwen4-35b-a3b",
             "--host", "127.0.0.1", "--port", str(port), "--no-webui",
-            "--weights", "original", "--kv-format", "bf16", "--state-format", "fp32",
+            "--weights", "original", "--kv-format", kv_format, "--state-format", "fp32",
             "--cached-states", "exact", "--activations", args.activations,
             "--ple-memory", "off", "--expert-memory", "off",
             "--max-memory", per_replica_mem,
-            "--max-context", "1048576", "--verify-rows", "all",
-            "--max-concurrent-requests", str(min(max_conc, 8)),
+            "--max-context", str(args.max_context), "--verify-rows", "all",
+            "--max-concurrent-requests", str(min(max(max_conc, 8), 32)),
             "--queue-size", "256", "--idle-release", "off",
             "--sampling-default", "temperature=1.0",
             "--sampling-default", "top_p=0.95",
             "--sampling-default", "top_k=20",
         ]
+        if args.strict_thinking:
+            c.append("--strict-thinking")
         if args.thinking_budget > 0:
             c += ["--thinking-token-budget", str(args.thinking_budget)]
         if args.wrapup_end:
@@ -142,7 +174,7 @@ def main() -> int:
             c += ["--loop-adapter", str(LOOP_T3)]
         return c
 
-    print(f"=== Launching Splash 1.7.7 ({args.replicas}x) for OpenLLMs IQ v1: {slug} ===", flush=True)
+    print(f"=== Launching {engine_label} for OpenLLMs IQ v1: {slug} (kv={kv_format}, act={args.activations}, cap={per_replica_mem}) ===", flush=True)
     procs: list[subprocess.Popen] = []
     files = []
     sensors = None
@@ -155,7 +187,7 @@ def main() -> int:
             p = subprocess.Popen(build_splash_cmd(PORT, args.concurrency), stdout=lf, stderr=subprocess.STDOUT)
             procs.append(p)
             assert wait_ready(PORT, p, 360), f"Splash failed to start for {slug}"
-            print(f"Splash 1.7.7 READY on :{PORT} ({slug})", flush=True)
+            print(f"{engine_label} READY on :{PORT} ({slug})", flush=True)
         else:
             bports = [8896, 8897]
             for i, bp in enumerate(bports, 1):
@@ -192,7 +224,7 @@ def main() -> int:
             "--machine", "mac-studio-m5-ultra",
             "--label", slug,
             "--pack", pack_label,
-            "--engine", f"Splash 1.7.7 (Metal 4.1, {args.replicas}x)",
+            "--engine", engine_label,
             "--effort", args.effort,
             "--send-effort",
             "--tier", "1",

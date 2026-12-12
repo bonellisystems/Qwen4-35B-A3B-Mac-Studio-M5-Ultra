@@ -15,9 +15,9 @@
 //   --out-dir DIR          Output directory for MP4, contact-sheet.png, and race-results.json
 //   --name PREFIX          Output filename prefix (default: voxel-race-<timestamp>)
 //   --fps N                Output video FPS (default: 60)
-//   --hold-worlds SEC      Seconds to showcase all 8 finished 3D worlds before leaderboard (default: 4)
-//   --hold-board SEC       Seconds to hold the final leaderboard overlay (default: 5)
-//   --max-x-sec SEC        If real-time MP4 exceeds this, also write a sped-up X-timeline MP4 (default: 135)
+//   --hold-worlds SEC      Seconds to showcase all 8 finished 3D worlds before leaderboard (default: 45)
+//   --hold-board SEC       Seconds to hold the final leaderboard overlay (default: 8)
+//   --max-x-sec SEC        If real-time MP4 exceeds this, also write an X-timeline MP4 (race sped up, 1x finale) (default: 135)
 //   --timeout SEC          Max race timeout in seconds (default: 1800)
 
 import fs from 'node:fs';
@@ -56,8 +56,8 @@ const outDir = path.resolve(
 const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
 const namePrefix = getArg('--name', `${isMock ? 'mock-voxel-race' : 'qwen4-m5-ultra-voxel-race'}-${stamp}`);
 const fps = Number(getArg('--fps', '60'));
-const holdWorldsSec = Number(getArg('--hold-worlds', '4'));
-const holdBoardSec = Number(getArg('--hold-board', '5'));
+const holdWorldsSec = Number(getArg('--hold-worlds', '45'));
+const holdBoardSec = Number(getArg('--hold-board', '8'));
 const maxXSec = Number(getArg('--max-x-sec', '135'));
 const timeoutSec = Number(getArg('--timeout', '1800'));
 
@@ -149,7 +149,7 @@ async function main() {
       deviceScaleFactor: 1,
     });
     const page = await context.newPage();
-    await page.goto(`${baseUrl}/?rec`, { waitUntil: 'networkidle', timeout: 30000 });
+    await page.goto(`${baseUrl}/?rec&boardDelay=manual`, { waitUntil: 'networkidle', timeout: 30000 });
     await sleep(800);
 
     // Start ffmpeg consuming wallclock-timestamped MJPEG frames from CDP Page.startScreencast
@@ -214,6 +214,7 @@ async function main() {
     }, 250);
 
     // Let initial idle frame settle for 1s, then start the 3-2-1-GO countdown!
+    const recStartMs = Date.now();
     await sleep(1000);
     console.log('[recorder] Triggering race countdown (/api/start)...');
     const startRes = await fetch(`${baseUrl}/api/start`, { method: 'POST' });
@@ -277,7 +278,8 @@ async function main() {
       })();
     });
 
-    console.log(`[recorder] All worlds finished! Holding ${holdWorldsSec}s on live 3D worlds...`);
+    const raceEndSec = Math.max(1, (Date.now() - recStartMs) / 1000);
+    console.log(`[recorder] All worlds finished at ${raceEndSec.toFixed(1)}s! Holding ${holdWorldsSec}s on live 3D worlds...`);
     await sleep(holdWorldsSec * 1000);
 
     console.log(`[recorder] Opening leaderboard ('L') for ${holdBoardSec}s...`);
@@ -321,24 +323,33 @@ async function main() {
       }
     }
 
-    // Check MP4 duration; if > maxXSec, produce an X-timeline highlight speedup MP4 (< 120s)
+    // Check MP4 duration; if > maxXSec, produce an X-timeline highlight MP4:
+    // speeds up the build race portion while keeping the post-finish 3D showcase + scorecard at 1x real-time!
     const durStr = execFileSync(
       FFPROBE,
       ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=noprint_wrappers=1:nokey=1', mp4Path],
       { encoding: 'utf8' },
     ).trim();
     const duration = Number(durStr);
-    console.log(`[recorder] Real-time MP4 duration: ${duration.toFixed(2)}s`);
+    console.log(`[recorder] Real-time MP4 duration: ${duration.toFixed(2)}s (raceEnd=${raceEndSec.toFixed(2)}s)`);
     if (duration > maxXSec) {
-      const speed = Math.ceil(duration / 110);
-      const fastPath = path.join(outDir, `${namePrefix}-${speed}x-x-ready.mp4`);
-      console.log(`[recorder] Creating ${speed}x X-timeline highlight (${fastPath})...`);
+      const finaleSec = Math.max(0, duration - raceEndSec);
+      const targetRaceBudget = Math.max(30, maxXSec - finaleSec);
+      const speed = Math.max(2, Math.ceil(raceEndSec / targetRaceBudget));
+      const fastPath = path.join(outDir, `${namePrefix}-${speed}x-race-1x-finale-x-ready.mp4`);
+      console.log(`[recorder] Creating ${speed}x race + 1x finale (${finaleSec.toFixed(1)}s) X-ready MP4 (${fastPath})...`);
+      const splitT = Math.min(raceEndSec, Math.max(1, duration - 1)).toFixed(3);
+      const filterComplex =
+        `[0:v]trim=0:${splitT},setpts=(PTS-STARTPTS)/${speed},fps=${fps}[race];` +
+        `[0:v]trim=${splitT},setpts=PTS-STARTPTS,fps=${fps}[finale];` +
+        `[race][finale]concat=n=2:v=1:a=0,format=yuv420p[v]`;
       execFileSync(
         FFMPEG,
         [
           '-y', '-hide_banner', '-loglevel', 'warning',
           '-i', mp4Path,
-          '-vf', `setpts=PTS/${speed},fps=${fps}`,
+          '-filter_complex', filterComplex,
+          '-map', '[v]',
           '-c:v', 'libx264', '-preset', 'fast', '-crf', '18',
           '-pix_fmt', 'yuv420p', '-movflags', '+faststart',
           fastPath,

@@ -1,20 +1,50 @@
 # Qwen4-35B-A3B on Apple Mac Studio M5 Ultra (512 GiB)
 
-![Qwen4-35B-A3B on Apple Mac Studio M5 Ultra — Hero Infographic](assets/qwen4-35b-a3b-m5-ultra-x-card.png)
+![Qwen4-35B-A3B on Apple Mac Studio M5 Ultra — Wave 4 Final Hero Infographic](assets/qwen4-35b-a3b-m5-ultra-wave4-final-x-card.png)
 
 - **Live Multi-Machine Dashboard:** [openllms.bonellisystems.com](https://openllms.bonellisystems.com/)
-- **Custom M5 Ultra Metal 4.1 Engine Fork (`m5-ultra-max` @ `589bf6a`):** [github.com/bonellisystems/splash-m5-ultra](https://github.com/bonellisystems/splash-m5-ultra/tree/m5-ultra-max)
+- **Custom M5 Ultra Metal 4.1 Engine Fork (`m5-ultra-max` @ `31ec289e`, Wave 4):** [github.com/bonellisystems/splash-m5-ultra](https://github.com/bonellisystems/splash-m5-ultra/tree/m5-ultra-max)
 - **Standalone OpenLLMs Benchmark & Thermal Suite:** [github.com/bonellisystems/openllms-bench](https://github.com/bonellisystems/openllms-bench)
 
-**`82.61%` (`19/23`) `pass@1` on VulcanBench Frontier v4 (`cii-v4`, 23 Real Coding-Agent Repos, `-42.9%` Tokens vs `d=1`, `0.0%` Throttled), `85.81 / 100` Single-Config OpenLLMs Intelligence Index v1 (`88.12 / 100` Task-Routed Best-Per-Pillar: Back-to-Back `100.0%` `30/30` `AIME 2025`, `98.33%` `59/60` `AIME 25+26`, `73.33%` `22/30` `APPS-Competition`, `88.38%` `GPQA Diamond`, `88.50%` `IFEval`, `87.50%` `MMLU-Pro`, `97.56%` `HumanEval-164`, `83.20%` `0`-Error `BFCL v3`), Custom M5 Ultra Metal 4.1 Engine Fork (`bonelli-splash-m5` @ `589bf6a`: `13,340 tok/s` 4K / `11,359 tok/s` 27K / `6,716 tok/s` True `1.00M` Cold Prefill, Single-Instance `32`-Lane Batched DFlash2 up to `1,440` Wall / `1,629` Sum-Agent `tok/s` in `68 GiB`, & Native In-Engine `LoopCD`), Custom Bit-Exact `BF16+MXFP8` Hybrid Pack (`646` Pure Official Alibaba `BF16` Layers + Apple M5 Hardware `MXFP8` MoE), Opt-In Neural Recurrent Looping (`T=2` 56L & `T=3` 72L, `0` LoRAs), True `1.00M`-Token Context (`100%` Cold `3/3` + `100%` Warm `148–153 ms` TTFT, `0.0 MiB` Swap), and Live-Verified Nighttime Dreaming (Tiers 1 + 2 + 3).**
+**Wave 4 (`bonelli-splash-m5 @ 31ec289e`) 30-Hour 3-Pack Champion Sweep: `86.96%` (`20/23` `pass@1`) New Record on VulcanBench Frontier v4 (`Hybrid BF16+MXFP8`, `Looped T=3`, `1M` Context, `0.0%` Throttled), `86.87 / 100` New All-Time Single-Config OpenLLMs Intelligence Index v1 (`AF8G64` `1×` 16-Lane in `2h19m` @ `578.1 tok/s`: `97.56%` HumanEval-164 Rush @ `540.9 tok/s`, `73.33%` APPS-Competition, `88.38%` GPQA Diamond, `88.09%` IFEval; `100.0%` `30/30` AIME 2025 & `96.67%` AIME 2026 on `R2`; `90.55%` IFEval on `Hybrid BF16+MXFP8`), `14,275 tok/s` 4K / `11,336 tok/s` 80.4K Cold Prefill (`+52.1%` vs Stock, `0-Bit Diff`), `13.49 ms` B1 Decode (`4-Way Split GDN -30%`), `152,752 / 152,752` (`100.0%`) Peak `P13` GPU Samples (`0.0%` Thermal Cap, `0.0 MiB` Swap, `$0.00` API Cost).**
 
-Every benchmark on this page was run natively on a single **Apple Mac Studio M5 Ultra (`Mac17,15`, 80-core Apple10 GPU, 512 GiB Unified Memory, `1.2 TB/s` memory bandwidth [`1,127.3 GB/s` measured], `4.4 TB/s` UltraFusion, macOS 27.2.1 `26B131`)** using **`bonelli-splash-m5` (`589bf6a`, M5 Ultra Metal 4.1 fork of `incoai/splash 1.7.8`)** (plus earlier Wave 1–3 baselines on **`Splash 1.7.7`**) + **`RadixArk/Qwen4-35B-A3B-Dflash2`** + **`sliderforthewin/Looped-Qwen4-35B-A3B` (`v1.0`)**.
+Every benchmark on this page was run natively on a single **Apple Mac Studio M5 Ultra (`Mac17,15`, 80-core Apple10 GPU, 512 GiB Unified Memory, `1.2 TB/s` memory bandwidth [`1,127.3 GB/s` measured], `4.4 TB/s` UltraFusion, macOS 27.2.1 `26B131`)** using **`bonelli-splash-m5` (`31ec289e` Wave 4, M5 Ultra Metal 4.1 fork of `incoai/splash 1.7.8`)** + **`RadixArk/Qwen4-35B-A3B-Dflash2`** + **`sliderforthewin/Looped-Qwen4-35B-A3B` (`v1.0`)**.
 
 All open benchmark harnesses and Apple Silicon IOReport/SMC thermal tooling are published separately at **[bonellisystems/openllms-bench](https://github.com/bonellisystems/openllms-bench)**.
 
 ---
 
-## Executive Highlights
+## Wave 4 (`31ec289e`) 30-Hour 3-Pack Champion Sweep (Dec 10–12, 2026)
+
+All 6 runs executed sequentially on **`bonelli-splash-m5 @ 31ec289e`** (`Looped T=3` 72L, `xhigh`, `--verify-rows all --strict-thinking --max-memory 240G`) with continuous Apple Silicon `IOReport` + `SMC` + `HID` thermal telemetry (`0.0 MiB` swap, **`152,752 / 152,752` `P13` busy samples = `0.0%` throttled**):
+
+### VulcanBench Frontier v4 (`cii-v4`, 23 Real Coding-Agent Repos, `1M` Context, `c=4`)
+
+| Weight Pack | `pass@1` | Mean Func | Mean Total | Tokens | Wall | Mean / p90 GPU W | Peak Die / Fan | Thermal Cap | Receipts |
+|---|---:|---:|---:|---:|---:|---:|---:|---|---|
+| **`Hybrid BF16+MXFP8`** (`bf16` KV/act) | **`20 / 23` (`86.96% ± 7.18%`)** | `89.57%` | `77.58%` | `71.63M` | `6h58m` | `58.4 / 69.7 W` | `76.0 °C / 2,046 rpm` | **`0.0%`** (`34,374/34,374` P13) | [JSON](results/vulcanbench/qwen4-35b-a3b-hybrid-loop_t3-cii-v4-xhigh-w4-31ec289e.json) · [Thermal](results/vulcanbench/qwen4-35b-a3b-hybrid-loop_t3-cii-v4-xhigh-w4-31ec289e-c4-1m.thermal-summary.json) |
+| **`AF8G64`** (`int8` KV, `auto` act) | **`19 / 23` (`82.61% ± 8.08%`)** | **`93.93%`** | **`82.25%`** | `87.55M` | `7h22m` | `62.0 / 67.1 W` | `76.8 °C / 2,267 rpm` | **`0.0%`** (`39,619/39,619` P13) | [JSON](results/vulcanbench/qwen4-35b-a3b-af8g64-loop_t3-cii-v4-xhigh-w4-31ec289e.json) · [Thermal](results/vulcanbench/qwen4-35b-a3b-af8g64-loop_t3-cii-v4-xhigh-w4-31ec289e-c4-1m.thermal-summary.json) |
+| **`R2 Hybrid BF16+AF8G64`** (`bf16` KV, `auto` act) | `18 / 23` (`78.26%`) | `87.47%` | `76.33%` | `74.63M` | `5h43m`+`3h` | `57.9 / 64.6 W` | `75.7 °C / 2,006 rpm` | **`0.0%`** (`36,178/36,178` P13) | [JSON](results/vulcanbench/qwen4-35b-a3b-r2-loop_t3-cii-v4-xhigh-w4-31ec289e.json) · [Thermal](results/vulcanbench/qwen4-35b-a3b-r2-loop_t3-cii-v4-xhigh-w4-31ec289e-c4.thermal-summary.json) |
+
+*3-Pack Union:* **`22 / 23` (`95.65%`)** repos solved cleanly at `1.0` across Wave 4 packs (`R2` sustained `91.8 tok/s` & `250 ms` cached TTFT even at `884K` live context under SSD KV spill).
+
+### OpenLLMs Intelligence Index v1 (`1,108` Items, `tb=64K`, Single-Instance `1×` 16-Lane Wave 4)
+
+| Weight Pack | Composite IQ | HE-164 Rush | APPS | AIME 25 | AIME 26 | GPQA | MMLU-Pro | BFCL v3 | IFEval | Overall tok/s | Wall | Thermal Cap | Receipts |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---|
+| **`AF8G64`** (`int8` KV) | **`86.87 / 100`** | **`97.56%`** (`540.9 t/s`) | **`73.33%`** | `96.67%` | `90.00%` | **`88.38%`** | `87.00%` | **`80.39%`** | `88.09%` | **`578.1`** | **`2h19m`** | **`0.0%`** (`77.1 W`, `79.7 °C`) | [JSON](results/iq_v1_qwen4-35b-a3b-af8g64-loop_t3-xhigh-tb64k-1x-w4-31ec289e.json) · [Thermal](results/iq_v1_qwen4-35b-a3b-af8g64-loop_t3-xhigh-tb64k-1x-w4-31ec289e.thermal-summary.json) |
+| **`Hybrid BF16+MXFP8`** (`bf16` KV/act) | **`85.85 / 100`** | `96.34%` (`253.6 t/s`) | `70.00%` | `90.00%` | `93.33%` | `87.37%` | `85.00%` | `80.00%` | **`90.55%`** | `524.9` | `2h25m` | **`0.0%`** (`69.6 W`, `79.0 °C`) | [JSON](results/iq_v1_qwen4-35b-a3b-hybrid-bf16-mxfp8-loop_t3-xhigh-tb64k-1x-w4-31ec289e.json) · [Thermal](results/iq_v1_qwen4-35b-a3b-hybrid-bf16-mxfp8-loop_t3-xhigh-tb64k-1x-w4-31ec289e.thermal-summary.json) |
+| **`R2 Hybrid BF16+AF8G64`** (`bf16` KV) | **`85.82 / 100`** | `94.51%` (`415.4 t/s`) | `70.00%` | **`100.0%`** | **`96.67%`** | `86.36%` | **`87.50%`** | `78.82%` | `85.21%` | `533.3` | `2h26m` | **`0.0%`** (`69.2 W`, `77.7 °C`) | [JSON](results/iq_v1_qwen4-35b-a3b-r2-bf16-af8g64-loop_t3-xhigh-tb64k-1x-w4-31ec289e.json) · [Thermal](results/iq_v1_qwen4-35b-a3b-r2-bf16-af8g64-loop_t3-xhigh-tb64k-1x-w4-31ec289e.thermal-summary.json) |
+
+*1× vs 2× Win:* Every Wave 4 single-instance (`1×` 16-lane) run beat our prior `2×`-replica champion (`85.81 / 100`, `437.4 tok/s`, `3h02m`) in both intelligence and speed (**`+20.0% to +32.2%` faster** in half the weight RAM, `0` leaks / `0` empty / `0` truncations).
+
+### Live 8-World Voxel Race (`ciru-ai/voxel-race`)
+
+- **`Hybrid BF16+MXFP8` (8 parallel agents, `1×` instance):** **`8 / 8` worlds built in `143.96s` (`2m24s`), `1,434.6 tok/s` peak aggregate**, `80,086` output tokens, `0.0 MiB` swap — [2560×1440 4×2 Contact Sheet PNG](media/voxel-race/qwen4-35b-a3b-hybrid-bf16-mxfp8-m5u-20261209-164233-contact-sheet.png) · [Results JSON](media/voxel-race/qwen4-35b-a3b-hybrid-bf16-mxfp8-m5u-20261209-164233-results.json).
+
+---
+
+## Executive Highlights (Full Wave 1–4 History)
 
 | Dimension | Measured Result (Apple Mac Studio M5 Ultra, 512 GiB, `1.2 TB/s`) |
 |---|---|

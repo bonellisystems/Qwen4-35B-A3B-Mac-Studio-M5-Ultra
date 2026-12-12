@@ -29,7 +29,11 @@ RES_DIR = REPO / "results/vulcanbench"
 RES_DIR.mkdir(parents=True, exist_ok=True)
 
 HYBRID_DIR = HOME / "models/qwen4/bonelli--Qwen4-35B-A3B-M5-BF16-MXFP8"
+R2_DIR = HOME / "models/qwen4/bonelli--Qwen4-35B-A3B-M5-BF16-AF8G64"
+AF8G64_DIR = HOME / "models/qwen4/mlx-community--Qwen4-35B-A3B-8bit"
+BF16_DIR = HOME / "models/qwen4/Qwen--Qwen4-35B-A3B"
 DUCKETS_DIR = HOME / "models/qwen4/Duckets--Qwen4-35B-A3B-Splash-8bit"
+DEFAULT_SPLASH = str(HOME / "bonelli-splash-m5/splash")
 DRAFT_DIR = HOME / "models/qwen4/RadixArk--Qwen4-35B-A3B-Dflash2"
 LOOP_T3 = HOME / "models/qwen4/Looped-Qwen4-35B-A3B/mlx/default_t3"
 PROXY_PY = HOME / "openllms-bench/benchmarks/vulcan_proxy.py"
@@ -92,16 +96,17 @@ def query_wired_gib() -> tuple[float, float]:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--pack-type", choices=("hybrid", "duckets"), default="hybrid")
+    ap.add_argument("--pack-type", choices=("hybrid", "r2", "af8g64", "bf16", "duckets"), default="r2")
     ap.add_argument("--mode", choices=("d1", "loop_t3"), default="d1")
     ap.add_argument("--effort", default="max", help="VulcanBench CLI --effort (low|high|max)")
     ap.add_argument("--qwen-effort", default="xhigh", help="Qwen4 Splash reasoning_effort (high|xhigh)")
     ap.add_argument("--concurrency", type=int, default=4)
-    ap.add_argument("--max-memory", default="192G")
+    ap.add_argument("--max-memory", default="240G")
     ap.add_argument("--max-context", default="1048576")
+    ap.add_argument("--kv-format", choices=("auto", "bf16", "int8"), default="auto")
     ap.add_argument("--activations", choices=("auto", "bf16"), default="auto")
     ap.add_argument("--strict-thinking", action="store_true")
-    ap.add_argument("--splash-bin", default="splash")
+    ap.add_argument("--splash-bin", default=DEFAULT_SPLASH)
     ap.add_argument("--loop-cd-omega", type=float, default=None)
     ap.add_argument("--loop-cd-ref", choices=("first", "prev"), default=None)
     ap.add_argument("--tag", default="")
@@ -109,8 +114,15 @@ def main() -> int:
     ap.add_argument("--only-missing", action="store_true")
     args = ap.parse_args()
 
-    model_id = "bonelli/Qwen4-35B-A3B-M5-BF16-MXFP8" if args.pack_type == "hybrid" else "Duckets/Qwen4-35B-A3B-Splash-8bit"
-    model_dir = HYBRID_DIR if args.pack_type == "hybrid" else DUCKETS_DIR
+    pack_map = {
+        "hybrid": ("bonelli/Qwen4-35B-A3B-M5-BF16-MXFP8", HYBRID_DIR, "bf16"),
+        "r2": ("bonelli/Qwen4-35B-A3B-M5-BF16-AF8G64", R2_DIR, "bf16"),
+        "af8g64": ("mlx-community/Qwen4-35B-A3B-8bit", AF8G64_DIR, "int8"),
+        "bf16": ("Qwen/Qwen4-35B-A3B", BF16_DIR, "bf16"),
+        "duckets": ("Duckets/Qwen4-35B-A3B-Splash-8bit", DUCKETS_DIR, "bf16"),
+    }
+    model_id, model_dir, default_kv = pack_map[args.pack_type]
+    kv_format = default_kv if args.kv_format == "auto" else args.kv_format
     slug = f"qwen4-35b-a3b-{args.pack_type}-{args.mode}-cii-v4-{args.qwen_effort}" + (f"-{args.tag}" if args.tag else "")
     out_dir = Path(args.output_dir).expanduser() if args.output_dir else (HOME / "qwen4-m5/vulcanbench_runs" / slug)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -124,7 +136,7 @@ def main() -> int:
         "--draft-model", str(DRAFT_DIR),
         "--served-model-name", "qwen4-35b-a3b",
         "--host", "127.0.0.1", "--port", "8895", "--no-webui",
-        "--weights", "original", "--kv-format", "bf16", "--state-format", "fp32",
+        "--weights", "original", "--kv-format", kv_format, "--state-format", "fp32",
         "--cached-states", "exact", "--activations", args.activations,
         "--ple-memory", "off", "--expert-memory", "off",
         "--max-memory", args.max_memory,
@@ -154,7 +166,7 @@ def main() -> int:
     try:
         ps = subprocess.Popen(scmd, stdout=ls, stderr=subprocess.STDOUT)
         assert wait_http(8895, ps, 360), "Splash (:8895) failed"
-        print(f"Splash 1.7.7 READY on :8895 ({model_id}, {args.mode}, effort={args.qwen_effort}, cap={args.max_memory})", flush=True)
+        print(f"Splash ({args.splash_bin}) READY on :8895 ({model_id}, kv={kv_format}, act={args.activations}, {args.mode}, effort={args.qwen_effort}, cap={args.max_memory})", flush=True)
 
         pp = subprocess.Popen(
             [
@@ -200,7 +212,29 @@ def main() -> int:
         def watchdog() -> None:
             while not stop_watch.wait(60.0):
                 vgib, smib = query_wired_gib()
-                print(f"  [mem-watch] GPU wired={vgib:.1f} GiB | swap={smib:.1f} MiB (cap=380.0 GiB)", flush=True)
+                tp_str = ""
+                try:
+                    if therm_jsonl.exists() and therm_jsonl.stat().st_size > 0:
+                        with open(therm_jsonl, "rb") as _f:
+                            _f.seek(max(0, therm_jsonl.stat().st_size - 8192))
+                            _last = _f.read().decode("utf-8", errors="ignore").strip().splitlines()[-1]
+                        _d = json.loads(_last)
+                        _smc = _d.get("smc") or {}
+                        _tp = _d.get("thermal_pressure")
+                        _f0 = _smc.get("F0Ac")
+                        _gw = _d.get("gpu_w")
+                        tp_str = f" | gpu={_gw}W tp={_tp} F0={_f0}rpm"
+                        if _tp is not None and int(_tp) >= 3 and (_f0 is not None and float(_f0) < 500.0):
+                            msg = f"SMC fan/thermal lockout (tp={_tp}, F0Ac={_f0} rpm)"
+                            print(f"  [mem-watch] ABORT: {msg}", flush=True)
+                            abort_reason.append(msg)
+                            stop_proc(vproc)
+                            stop_proc(pp)
+                            stop_proc(ps)
+                            return
+                except Exception:
+                    pass
+                print(f"  [mem-watch] GPU wired={vgib:.1f} GiB | swap={smib:.1f} MiB{tp_str} (cap=380.0 GiB)", flush=True)
                 if vgib >= 380.0:
                     abort_reason.append(f"wired {vgib:.1f} GiB >= 380")
                     stop_proc(vproc)

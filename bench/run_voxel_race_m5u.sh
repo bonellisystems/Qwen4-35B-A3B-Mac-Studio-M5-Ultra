@@ -3,12 +3,13 @@
 # 1920x1080 60fps X-ready MP4 recording + 2560x1440 4x2 Contact Sheet PNG.
 #
 # Usage (run in evening/overnight benchmark block):
-#   ./run_voxel_race_m5u.sh [af8g64|hybrid|bf16] [--thinking off|low|medium|high]
+#   ./run_voxel_race_m5u.sh [af8g64|r2|hybrid|bf16] [--hold-worlds 45] [--hold-board 8]
 #
 # Examples:
-#   ./run_voxel_race_m5u.sh af8g64      # Max speed (~720 tok/s B8 aggregate!)
-#   ./run_voxel_race_m5u.sh hybrid      # Hybrid BF16+MXFP8 (~750 tok/s B8 aggregate!)
-#   ./run_voxel_race_m5u.sh bf16        # Pure BF16 106 GB (~458 tok/s B8 aggregate!)
+#   ./run_voxel_race_m5u.sh af8g64      # Max speed (AF8G64 + int8 KV)
+#   ./run_voxel_race_m5u.sh r2          # Sweet-Spot Hybrid BF16+AF8G64 (51/51)
+#   ./run_voxel_race_m5u.sh hybrid      # Hybrid BF16+MXFP8 (pure BF16 activations)
+#   ./run_voxel_race_m5u.sh bf16        # Pure BF16 106 GB
 set -euo pipefail
 
 MODE="${1:-hybrid}"
@@ -27,12 +28,17 @@ DRAFT_DIR="$MODELS_ROOT/RadixArk--Qwen4-35B-A3B-Dflash2"
 case "$MODE" in
   af8g64)
     MODEL_DIR="$MODELS_ROOT/mlx-community--Qwen4-35B-A3B-8bit"
-    EXTRA_FLAGS=(--weights auto --kv-format int8 --activations auto --state-format fp32 --verify-rows all --max-memory 200G)
+    EXTRA_FLAGS=(--weights original --kv-format int8 --activations auto --state-format fp32 --verify-rows all --max-memory 200G)
     TAG="qwen4-35b-a3b-af8g64-m5u"
+    ;;
+  r2)
+    MODEL_DIR="$MODELS_ROOT/bonelli--Qwen4-35B-A3B-M5-BF16-AF8G64"
+    EXTRA_FLAGS=(--weights original --kv-format bf16 --activations auto --state-format fp32 --verify-rows all --max-memory 220G)
+    TAG="qwen4-35b-a3b-r2-bf16-af8g64-m5u"
     ;;
   hybrid)
     MODEL_DIR="$MODELS_ROOT/bonelli--Qwen4-35B-A3B-M5-BF16-MXFP8"
-    EXTRA_FLAGS=(--weights auto --kv-format bf16 --activations bf16 --state-format fp32 --verify-rows all --max-memory 220G)
+    EXTRA_FLAGS=(--weights original --kv-format bf16 --activations bf16 --state-format fp32 --verify-rows all --max-memory 220G)
     TAG="qwen4-35b-a3b-hybrid-bf16-mxfp8-m5u"
     ;;
   bf16)
@@ -41,7 +47,7 @@ case "$MODE" in
     TAG="qwen4-35b-a3b-pure-bf16-m5u"
     ;;
   *)
-    echo "Unknown mode '$MODE'. Use: af8g64 | hybrid | bf16" >&2
+    echo "Unknown mode '$MODE'. Use: af8g64 | r2 | hybrid | bf16" >&2
     exit 1
     ;;
 esac
