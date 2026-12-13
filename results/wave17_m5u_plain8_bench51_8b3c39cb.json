@@ -1,0 +1,468 @@
+{
+  "name": "wave17_m5u_plain8_8b3c39cb",
+  "url": "http://127.0.0.1:18891",
+  "model": "bonelli/Qwen4-35B-A3B-M5-PLAIN8",
+  "timestamp": "2026-12-13T04:18:12",
+  "gpu_idle": {
+    "vram_used_mib": 64928,
+    "vram_alloc_mib": 64998,
+    "swap_used_mib": 0.0,
+    "backend": "apple-metal"
+  },
+  "suites": {
+    "code": {
+      "passed": 8,
+      "total": 8,
+      "items": [
+        {
+          "id": "code_intervals",
+          "pass": true,
+          "detail": "PASS",
+          "elapsed_s": 3.2498
+        },
+        {
+          "id": "code_lru",
+          "pass": true,
+          "detail": "PASS",
+          "elapsed_s": 4.4858
+        },
+        {
+          "id": "code_expr",
+          "pass": true,
+          "detail": "PASS",
+          "elapsed_s": 3.6842
+        },
+        {
+          "id": "code_topo",
+          "pass": true,
+          "detail": "PASS",
+          "elapsed_s": 1.1979
+        },
+        {
+          "id": "code_sliding_min",
+          "pass": true,
+          "detail": "PASS",
+          "elapsed_s": 1.6787
+        },
+        {
+          "id": "code_nested_diff",
+          "pass": true,
+          "detail": "PASS",
+          "elapsed_s": 5.1295
+        },
+        {
+          "id": "code_brackets_strings",
+          "pass": true,
+          "detail": "PASS",
+          "elapsed_s": 3.1519
+        },
+        {
+          "id": "code_k_stops",
+          "pass": true,
+          "detail": "PASS",
+          "elapsed_s": 3.007
+        }
+      ]
+    },
+    "math": {
+      "passed": 10,
+      "total": 10,
+      "items": [
+        {
+          "id": "math_mod_pow",
+          "pass": true,
+          "expected": "4",
+          "got": "4",
+          "elapsed_s": 1.1969
+        },
+        {
+          "id": "math_catchup",
+          "pass": true,
+          "expected": "120",
+          "got": "120",
+          "elapsed_s": 0.472
+        },
+        {
+          "id": "math_derangements",
+          "pass": true,
+          "expected": "44",
+          "got": "44",
+          "elapsed_s": 0.6809
+        },
+        {
+          "id": "math_bayes",
+          "pass": true,
+          "expected": "19/117",
+          "got": "19/117",
+          "elapsed_s": 0.9337
+        },
+        {
+          "id": "math_vram_kv",
+          "pass": true,
+          "expected": "2635",
+          "got": "2635",
+          "elapsed_s": 0.9901
+        },
+        {
+          "id": "math_stars_bars",
+          "pass": true,
+          "expected": "220",
+          "got": "220",
+          "elapsed_s": 0.5469
+        },
+        {
+          "id": "math_grid_blocked",
+          "pass": true,
+          "expected": "34",
+          "got": "34",
+          "elapsed_s": 0.368
+        },
+        {
+          "id": "math_recurrence",
+          "pass": true,
+          "expected": "1640",
+          "got": "1640",
+          "elapsed_s": 0.5504
+        },
+        {
+          "id": "math_crt",
+          "pass": true,
+          "expected": "53",
+          "got": "53",
+          "elapsed_s": 0.9308
+        },
+        {
+          "id": "math_expected_rolls",
+          "pass": true,
+          "expected": "42",
+          "got": "42",
+          "elapsed_s": 1.7364
+        }
+      ]
+    },
+    "mcq": {
+      "passed": 12,
+      "total": 12,
+      "items": [
+        {
+          "id": "mcq_raft",
+          "pass": true,
+          "expected": "B",
+          "got": "B",
+          "raw": "B"
+        },
+        {
+          "id": "mcq_mvcc_skew",
+          "pass": true,
+          "expected": "C",
+          "got": "C",
+          "raw": "C"
+        },
+        {
+          "id": "mcq_aes_gcm",
+          "pass": true,
+          "expected": "C",
+          "got": "C",
+          "raw": "C"
+        },
+        {
+          "id": "mcq_cuda_warp",
+          "pass": true,
+          "expected": "B",
+          "got": "B",
+          "raw": "B"
+        },
+        {
+          "id": "mcq_mem_order",
+          "pass": true,
+          "expected": "C",
+          "got": "C",
+          "raw": "C"
+        },
+        {
+          "id": "mcq_ssa_phi",
+          "pass": true,
+          "expected": "B",
+          "got": "B",
+          "raw": "B"
+        },
+        {
+          "id": "mcq_svd",
+          "pass": true,
+          "expected": "C",
+          "got": "C",
+          "raw": "C"
+        },
+        {
+          "id": "mcq_kl",
+          "pass": true,
+          "expected": "C",
+          "got": "C",
+          "raw": "C"
+        },
+        {
+          "id": "mcq_carnot",
+          "pass": true,
+          "expected": "B",
+          "got": "B",
+          "raw": "B"
+        },
+        {
+          "id": "mcq_fibheap",
+          "pass": true,
+          "expected": "B",
+          "got": "B",
+          "raw": "B"
+        },
+        {
+          "id": "mcq_nvfp4",
+          "pass": true,
+          "expected": "A",
+          "got": "A",
+          "raw": "A"
+        },
+        {
+          "id": "mcq_bdp",
+          "pass": true,
+          "expected": "C",
+          "got": "C",
+          "raw": "C"
+        }
+      ]
+    },
+    "instruction_following": {
+      "passed": 8,
+      "total": 8,
+      "items": [
+        {
+          "id": "if_json_sorted",
+          "pass": true,
+          "detail": "ok",
+          "raw_preview": "[{\"engine\":\"FLAC\",\"score\":96.4,\"lossless\":true},{\"engine\":\"ALAC\",\"score\":94.1,\"lossless\":true},{\"engine\":\"AAC\",\"score\":88.6,\"lossless\":false},{\"engine\":\"MP3\",\"s"
+        },
+        {
+          "id": "if_acrostic",
+          "pass": true,
+          "detail": "ok",
+          "raw_preview": "Quiet rivers hum beneath the morning light.\nWinds carry the scent of rain across the hills.\nEvery window glows with the promise of a new day.\nNight falls softly"
+        },
+        {
+          "id": "if_bullets",
+          "pass": true,
+          "detail": "ok",
+          "raw_preview": "- Modern accelerators keep pushing performance per watt higher.\n- Blackwell GPUs expand memory bandwidth for large models.\n- Sparse attention reduces compute du"
+        },
+        {
+          "id": "if_csv",
+          "pass": true,
+          "detail": "ok",
+          "raw_preview": "name,tokens,vram_mb\nNimbus-7B,32768,14336\nZephyr-13B,16384,26624\nQuasar-34B,8192,68608\nTOTAL,57344,109568"
+        },
+        {
+          "id": "if_extract_json",
+          "pass": true,
+          "detail": "ok",
+          "raw_preview": "```json\n{\n  \"email\": \"m.tanaka@apex-robotics.io\",\n  \"order_id\": \"ORD-88412\",\n  \"date\": \"2026-11-19\",\n  \"amount_usd\": 1429.50,\n  \"urgent\": true\n}\n```"
+        },
+        {
+          "id": "if_reverse",
+          "pass": true,
+          "detail": "ok",
+          "raw_preview": "gpus consumer on fast runs qwen4"
+        },
+        {
+          "id": "if_table",
+          "pass": true,
+          "detail": "ok",
+          "raw_preview": "| Format | Bits | Use Case |\n| --- | --- | --- |\n| FP16 | 16 | Model training and inference where wide dynamic range and precision are needed |\n| INT8 | 8 | Qua"
+        },
+        {
+          "id": "if_two_sentences",
+          "pass": true,
+          "detail": "ok",
+          "raw_preview": "Did the router hide behind the trellis again? Yes, and the cat finally found it!"
+        }
+      ]
+    },
+    "tools": {
+      "passed": 6,
+      "total": 6,
+      "items": [
+        {
+          "id": "tool_weather",
+          "pass": true,
+          "detail": "fn=get_weather args={'city': 'Tokyo', 'unit': 'celsius'}"
+        },
+        {
+          "id": "tool_currency",
+          "pass": true,
+          "detail": "fn=convert_currency args={'amount': 250.5, 'from_currency': 'USD', 'to_currency': 'JPY'}"
+        },
+        {
+          "id": "tool_gpu",
+          "pass": true,
+          "detail": "fn=query_gpu_vram args={'gpu_index': 0, 'unit': 'mib'}"
+        },
+        {
+          "id": "tool_meeting",
+          "pass": true,
+          "detail": "fn=schedule_meeting args={'title': 'Architecture Review', 'attendees': ['alice@co.com', 'bob@co.com'], 'duration_min': 45}"
+        },
+        {
+          "id": "tool_abstain_math",
+          "pass": true,
+          "detail": "calls=0 text='12'"
+        },
+        {
+          "id": "tool_abstain_concept",
+          "pass": true,
+          "detail": "calls=0 text='HTTP status code 404 means the server could not find the requested resource \u2014 th'"
+        }
+      ]
+    },
+    "vision": {
+      "passed": 1,
+      "total": 1,
+      "item": {
+        "pass": true,
+        "elapsed_s": 0.2408,
+        "text": "Based on the image provided, here are the descriptions:\n\n- **Circle:** The circle is red.\n- **Square:** The square is blue.\n- **Number:** The two-digit number at the bottom is 47.",
+        "gpu_after": {
+          "vram_used_mib": 67971,
+          "vram_alloc_mib": 68041,
+          "swap_used_mib": 0.0,
+          "backend": "apple-metal"
+        }
+      }
+    },
+    "multi_needle": {
+      "passed": 6,
+      "total": 6,
+      "items": [
+        {
+          "id": "ctx16k",
+          "prompt_tokens": 26892,
+          "ttft_s": 1.9376,
+          "client_prefill_tps": 13878.72,
+          "server_prefill_tps": 14003.73,
+          "hits": {
+            "alpha": true,
+            "beta": true,
+            "gamma": true
+          },
+          "passed": 3,
+          "total": 3,
+          "vram_mib": 68351,
+          "power_w": null,
+          "reply": "{\"alpha\": \"ALPHA-67A3-1947\", \"beta\": \"BETA-9B51-5823\", \"gamma\": \"GAMMA-46C5-9061\"}"
+        },
+        {
+          "id": "ctx48k",
+          "prompt_tokens": 80360,
+          "ttft_s": 6.0068,
+          "client_prefill_tps": 13378.11,
+          "server_prefill_tps": 13489.2,
+          "hits": {
+            "alpha": true,
+            "beta": true,
+            "gamma": true
+          },
+          "passed": 3,
+          "total": 3,
+          "vram_mib": 69295,
+          "power_w": null,
+          "reply": "{\"alpha\": \"ALPHA-6853-1947\", \"beta\": \"BETA-0B94-5823\", \"gamma\": \"GAMMA-0A9A-9061\"}"
+        }
+      ]
+    }
+  },
+  "speed": {
+    "code_512": {
+      "prompt_tokens": 65,
+      "completion_tokens": 512,
+      "ttft_s": 0.0381,
+      "gen_s": 1.6789,
+      "total_s": 1.7169,
+      "client_decode_tps": 304.37,
+      "client_prefill_tps": 1708.1,
+      "server_decode_tps": 304.42,
+      "server_prefill_tps": 1771.21,
+      "reasoning_chars": 0,
+      "gpu_after": {
+        "vram_used_mib": 69363,
+        "vram_alloc_mib": 69434,
+        "swap_used_mib": 0.0,
+        "backend": "apple-metal"
+      }
+    },
+    "prose_512": {
+      "prompt_tokens": 73,
+      "completion_tokens": 512,
+      "ttft_s": 0.0428,
+      "gen_s": 2.7837,
+      "total_s": 2.8265,
+      "client_decode_tps": 183.57,
+      "client_prefill_tps": 1705.41,
+      "server_decode_tps": 183.59,
+      "server_prefill_tps": 1769.7,
+      "reasoning_chars": 0,
+      "gpu_after": {
+        "vram_used_mib": 69430,
+        "vram_alloc_mib": 69501,
+        "swap_used_mib": 0.0,
+        "backend": "apple-metal"
+      }
+    },
+    "json_512": {
+      "prompt_tokens": 80,
+      "completion_tokens": 512,
+      "ttft_s": 0.0429,
+      "gen_s": 1.7114,
+      "total_s": 1.7543,
+      "client_decode_tps": 298.59,
+      "client_prefill_tps": 1864.86,
+      "server_decode_tps": 298.64,
+      "server_prefill_tps": 1931.81,
+      "reasoning_chars": 0,
+      "gpu_after": {
+        "vram_used_mib": 69498,
+        "vram_alloc_mib": 69569,
+        "swap_used_mib": 0.0,
+        "backend": "apple-metal"
+      }
+    },
+    "thinking_768": {
+      "prompt_tokens": 76,
+      "completion_tokens": 768,
+      "ttft_s": 0.0432,
+      "gen_s": 3.0684,
+      "total_s": 3.1115,
+      "client_decode_tps": 249.97,
+      "client_prefill_tps": 1760.6,
+      "server_decode_tps": 250.0,
+      "server_prefill_tps": 1827.14,
+      "reasoning_chars": 2106,
+      "gpu_after": {
+        "vram_used_mib": 69652,
+        "vram_alloc_mib": 69722,
+        "swap_used_mib": 0.0,
+        "backend": "apple-metal"
+      }
+    }
+  },
+  "summary": {
+    "intel_passed": 51,
+    "intel_total": 51,
+    "intel_pct": 100.0,
+    "by_suite": {
+      "code": "8/8",
+      "math": "10/10",
+      "mcq": "12/12",
+      "instruction_following": "8/8",
+      "tools": "6/6",
+      "vision": "1/1",
+      "multi_needle": "6/6"
+    },
+    "wall_s": 65.8
+  }
+}

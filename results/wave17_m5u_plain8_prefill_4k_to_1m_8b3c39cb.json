@@ -1,0 +1,82 @@
+{
+  "commit": "8b3c39cb",
+  "model": "bonelli/Qwen4-35B-A3B-M5-PLAIN8",
+  "cold_sweep_4k_128k": [
+    {
+      "label": "4K",
+      "prompt_tokens": 4186,
+      "cached_tokens": 0,
+      "ttft_s": 0.2963,
+      "prefill_tps": 14129.9,
+      "hit": true,
+      "vram_gib": 62.25,
+      "swap_mib": 0.0
+    },
+    {
+      "label": "8K",
+      "prompt_tokens": 7933,
+      "cached_tokens": 0,
+      "ttft_s": 0.5316,
+      "prefill_tps": 14921.8,
+      "hit": true,
+      "vram_gib": 62.4,
+      "swap_mib": 0.0
+    },
+    {
+      "label": "32K",
+      "prompt_tokens": 29895,
+      "cached_tokens": 0,
+      "ttft_s": 2.1379,
+      "prefill_tps": 13983.5,
+      "hit": true,
+      "vram_gib": 62.84,
+      "swap_mib": 0.0
+    },
+    {
+      "label": "128K",
+      "prompt_tokens": 127049,
+      "cached_tokens": 0,
+      "ttft_s": 9.626,
+      "prefill_tps": 13198.6,
+      "hit": true,
+      "vram_gib": 64.2,
+      "swap_mib": 0.0
+    }
+  ],
+  "ctx_1m_cold": {
+    "prompt_tokens": 998541,
+    "cached_tokens": 0,
+    "completion_tokens": 39,
+    "ttft_s": 109.7954,
+    "gen_s": 0.1952,
+    "total_s": 109.9906,
+    "prefill_tps": 9094.6,
+    "decode_tps": 194.7,
+    "mem": {
+      "vram_gib": 74.64,
+      "swap_mib": 0.0
+    },
+    "needles_passed": 3,
+    "needles_total": 3,
+    "hits": {
+      "alpha": true,
+      "beta": true,
+      "gamma": true
+    }
+  },
+  "ctx_1m_warm": {
+    "prompt_tokens": 998519,
+    "cached_tokens": 998496,
+    "completion_tokens": 9,
+    "ttft_s": 0.1378,
+    "gen_s": 0.042,
+    "total_s": 0.1798,
+    "prefill_tps": 7244236.5,
+    "decode_tps": 190.5,
+    "mem": {
+      "vram_gib": 74.64,
+      "swap_mib": 0.0
+    },
+    "hit": true
+  }
+}
