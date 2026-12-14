@@ -1,0 +1,316 @@
+{
+  "model": "bonelli/Qwen4-35B-A3B-M5-PLAIN8",
+  "reps": 1,
+  "workloads": {
+    "Prose": {
+      "modes": {
+        "off": {
+          "median_tps": 141.1,
+          "median_ttft_ms": 40.4,
+          "runs": [
+            {
+              "ttft_ms": 40.4,
+              "decode_tps": 141.1,
+              "wall_s": 3.661,
+              "prompt_tokens": 58,
+              "cached_tokens": 0,
+              "completion_tokens": 512,
+              "finish_reason": "length",
+              "reasoning_len": 0,
+              "leak": false,
+              "valid": true
+            }
+          ]
+        },
+        "low": {
+          "median_tps": 143.7,
+          "median_ttft_ms": 34.3,
+          "runs": [
+            {
+              "ttft_ms": 34.3,
+              "decode_tps": 143.7,
+              "wall_s": 3.591,
+              "prompt_tokens": 57,
+              "cached_tokens": 0,
+              "completion_tokens": 512,
+              "finish_reason": "length",
+              "reasoning_len": 536,
+              "leak": false,
+              "valid": true
+            }
+          ]
+        },
+        "max": {
+          "median_tps": 172.1,
+          "median_ttft_ms": 34.9,
+          "runs": [
+            {
+              "ttft_ms": 34.9,
+              "decode_tps": 172.1,
+              "wall_s": 3.004,
+              "prompt_tokens": 58,
+              "cached_tokens": 0,
+              "completion_tokens": 512,
+              "finish_reason": "length",
+              "reasoning_len": 2116,
+              "leak": false,
+              "valid": true
+            }
+          ]
+        }
+      },
+      "leaks": 0,
+      "valid_count": 3,
+      "total_runs": 3,
+      "median_ttft_ms": 34.9
+    },
+    "Code": {
+      "modes": {
+        "off": {
+          "median_tps": 267.7,
+          "median_ttft_ms": 37.1,
+          "runs": [
+            {
+              "ttft_ms": 37.1,
+              "decode_tps": 267.7,
+              "wall_s": 2.424,
+              "prompt_tokens": 56,
+              "cached_tokens": 0,
+              "completion_tokens": 640,
+              "finish_reason": "length",
+              "reasoning_len": 0,
+              "leak": false,
+              "valid": true
+            }
+          ]
+        },
+        "low": {
+          "median_tps": 185.7,
+          "median_ttft_ms": 34.9,
+          "runs": [
+            {
+              "ttft_ms": 34.9,
+              "decode_tps": 185.7,
+              "wall_s": 3.477,
+              "prompt_tokens": 55,
+              "cached_tokens": 0,
+              "completion_tokens": 640,
+              "finish_reason": "length",
+              "reasoning_len": 1649,
+              "leak": false,
+              "valid": true
+            }
+          ]
+        },
+        "max": {
+          "median_tps": 168.0,
+          "median_ttft_ms": 35.6,
+          "runs": [
+            {
+              "ttft_ms": 35.6,
+              "decode_tps": 168.0,
+              "wall_s": 3.84,
+              "prompt_tokens": 56,
+              "cached_tokens": 0,
+              "completion_tokens": 640,
+              "finish_reason": "length",
+              "reasoning_len": 2771,
+              "leak": false,
+              "valid": true
+            }
+          ]
+        }
+      },
+      "leaks": 0,
+      "valid_count": 3,
+      "total_runs": 3,
+      "median_ttft_ms": 35.6
+    },
+    "Chat": {
+      "modes": {
+        "off": {
+          "median_tps": 196.6,
+          "median_ttft_ms": 62.0,
+          "runs": [
+            {
+              "ttft_ms": 62.0,
+              "decode_tps": 196.6,
+              "wall_s": 2.661,
+              "prompt_tokens": 201,
+              "cached_tokens": 0,
+              "completion_tokens": 512,
+              "finish_reason": "length",
+              "reasoning_len": 0,
+              "leak": false,
+              "valid": true
+            }
+          ]
+        },
+        "low": {
+          "median_tps": 155.6,
+          "median_ttft_ms": 51.2,
+          "runs": [
+            {
+              "ttft_ms": 51.2,
+              "decode_tps": 155.6,
+              "wall_s": 3.336,
+              "prompt_tokens": 200,
+              "cached_tokens": 0,
+              "completion_tokens": 512,
+              "finish_reason": "length",
+              "reasoning_len": 2280,
+              "leak": false,
+              "valid": true
+            }
+          ]
+        },
+        "max": {
+          "median_tps": 178.6,
+          "median_ttft_ms": 51.7,
+          "runs": [
+            {
+              "ttft_ms": 51.7,
+              "decode_tps": 178.6,
+              "wall_s": 2.913,
+              "prompt_tokens": 201,
+              "cached_tokens": 0,
+              "completion_tokens": 512,
+              "finish_reason": "length",
+              "reasoning_len": 2068,
+              "leak": false,
+              "valid": true
+            }
+          ]
+        }
+      },
+      "leaks": 0,
+      "valid_count": 3,
+      "total_runs": 3,
+      "median_ttft_ms": 51.7
+    },
+    "JSON": {
+      "modes": {
+        "off": {
+          "median_tps": 167.8,
+          "median_ttft_ms": 59.0,
+          "runs": [
+            {
+              "ttft_ms": 59.0,
+              "decode_tps": 167.8,
+              "wall_s": 4.009,
+              "prompt_tokens": 54,
+              "cached_tokens": 0,
+              "completion_tokens": 664,
+              "finish_reason": "stop",
+              "reasoning_len": 0,
+              "leak": false,
+              "valid": true
+            }
+          ]
+        },
+        "low": {
+          "median_tps": 151.0,
+          "median_ttft_ms": 57.8,
+          "runs": [
+            {
+              "ttft_ms": 57.8,
+              "decode_tps": 151.0,
+              "wall_s": 1.409,
+              "prompt_tokens": 53,
+              "cached_tokens": 0,
+              "completion_tokens": 205,
+              "finish_reason": "stop",
+              "reasoning_len": 182,
+              "leak": false,
+              "valid": true
+            }
+          ]
+        },
+        "max": {
+          "median_tps": 145.1,
+          "median_ttft_ms": 55.8,
+          "runs": [
+            {
+              "ttft_ms": 55.8,
+              "decode_tps": 145.1,
+              "wall_s": 7.104,
+              "prompt_tokens": 54,
+              "cached_tokens": 0,
+              "completion_tokens": 1024,
+              "finish_reason": "length",
+              "reasoning_len": 4135,
+              "leak": false,
+              "valid": false
+            }
+          ]
+        }
+      },
+      "leaks": 0,
+      "valid_count": 2,
+      "total_runs": 3,
+      "median_ttft_ms": 57.8
+    },
+    "Agentic": {
+      "modes": {
+        "off": {
+          "median_tps": 244.8,
+          "median_ttft_ms": 77.1,
+          "runs": [
+            {
+              "ttft_ms": 77.1,
+              "decode_tps": 244.8,
+              "wall_s": 0.236,
+              "prompt_tokens": 9306,
+              "cached_tokens": 9280,
+              "completion_tokens": 40,
+              "finish_reason": "tool_calls",
+              "reasoning_len": 0,
+              "leak": false,
+              "valid": true
+            }
+          ]
+        },
+        "low": {
+          "median_tps": 143.2,
+          "median_ttft_ms": 633.3,
+          "runs": [
+            {
+              "ttft_ms": 633.3,
+              "decode_tps": 143.2,
+              "wall_s": 1.031,
+              "prompt_tokens": 9305,
+              "cached_tokens": 0,
+              "completion_tokens": 58,
+              "finish_reason": "tool_calls",
+              "reasoning_len": 69,
+              "leak": false,
+              "valid": true
+            }
+          ]
+        },
+        "max": {
+          "median_tps": 181.2,
+          "median_ttft_ms": 633.8,
+          "runs": [
+            {
+              "ttft_ms": 633.8,
+              "decode_tps": 181.2,
+              "wall_s": 1.423,
+              "prompt_tokens": 9306,
+              "cached_tokens": 0,
+              "completion_tokens": 144,
+              "finish_reason": "tool_calls",
+              "reasoning_len": 438,
+              "leak": false,
+              "valid": true
+            }
+          ]
+        }
+      },
+      "leaks": 0,
+      "valid_count": 3,
+      "total_runs": 3,
+      "median_ttft_ms": 633.3
+    }
+  }
+}

@@ -368,13 +368,137 @@ async def stress_256_sse():
             s.close()
 
 
+def test_8_fallback_py_routing():
+    b_fast = MockBackend("fast_cpp")
+    b_py = MockBackend("py_router")
+    gw, port = start_gateway(
+        [f"http://127.0.0.1:{b_fast.port}"],
+        ["--fallback-py-url", f"http://127.0.0.1:{b_py.port}"],
+    )
+    try:
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+        # Standard d=1 traffic stays 100% on fast C++ backend!
+        for model in ("qwen4-35b-a3b", "ollama:qwen4-35b-a3b"):
+            body = json.dumps({"model": model, "messages": [{"role": "user", "content": "hello"}]}).encode()
+            conn.request("POST", "/v1/chat/completions", body=body, headers={"Content-Type": "application/json"})
+            res = json.loads(conn.getresponse().read())
+            assert res["backend"] == "fast_cpp", f"expected fast_cpp for {model}, got {res}"
+
+        # Opt-in intelligence aliases route seamlessly to --fallback-py-url!
+        for alias in (
+            "qwen4-35b-a3b-auto",
+            "qwen4-35b-a3b-r5",
+            "qwen4-35b-a3b-best4",
+            "qwen4-35b-a3b-loop",
+            "qwen4-35b-a3b-loop-t3",
+            "qwen4-35b-a3b-verify",
+            "qwen4-35b-a3b-max",
+        ):
+            body = json.dumps({"model": alias, "messages": [{"role": "user", "content": "solve"}]}).encode()
+            conn.request("POST", "/v1/chat/completions", body=body, headers={"Content-Type": "application/json"})
+            res = json.loads(conn.getresponse().read())
+            assert res["backend"] == "py_router", f"expected py_router for {alias}, got {res}"
+
+        # Anthropic /v1/messages routes to --fallback-py-url!
+        body_anth = json.dumps({"model": "qwen4-35b-a3b", "messages": [{"role": "user", "content": "hi"}]}).encode()
+        conn.request("POST", "/v1/messages", body=body_anth, headers={"Content-Type": "application/json"})
+        res_anth = json.loads(conn.getresponse().read())
+        assert res_anth["backend"] == "py_router", f"expected py_router for /v1/messages, got {res_anth}"
+
+        # X-Qwen4-* header routes to --fallback-py-url even with base model!
+        body_hdr = json.dumps({"model": "qwen4-35b-a3b", "messages": [{"role": "user", "content": "hi"}]}).encode()
+        conn.request(
+            "POST",
+            "/v1/chat/completions",
+            body=body_hdr,
+            headers={"Content-Type": "application/json", "X-Qwen4-Loop-Depth": "2"},
+        )
+        res_hdr = json.loads(conn.getresponse().read())
+        assert res_hdr["backend"] == "py_router", f"expected py_router for X-Qwen4-* header, got {res_hdr}"
+
+        conn.request("GET", "/metrics")
+        m = json.loads(conn.getresponse().read())
+        assert m["fallback_py_requests"] == 9, f"expected 9 fallback_py_requests, got {m}"
+        assert m["fallback_py_url"].endswith(f":{b_py.port}")
+        conn.close()
+        print(f"  [PASS] test_8_fallback_py_routing (d1=fast_cpp, 9/9 intelligence+/v1/messages/X-Qwen4-* -> py_router)")
+    finally:
+        gw.terminate(); gw.wait(timeout=3)
+        b_fast.stop(); b_py.stop()
+
+
+def test_9_sim_compact_preserves_last_2_failing_tools():
+    b = MockBackend("b0")
+    gw, port = start_gateway(
+        [f"http://127.0.0.1:{b.port}"],
+        [
+            "--sim-compact",
+            "--sim-threshold-bytes", "500",
+            "--sim-keep-tail-turns", "2",
+            "--sim-epoch-stride", "4",
+            "--sim-max-tool-chars", "1200",
+            "--sim-max-failure-tool-chars", "3600",
+            "--sim-preserve-failures", "2",
+        ],
+    )
+    try:
+        def make_msgs(n_turns: int) -> list[dict]:
+            msgs = [{"role": "system", "content": "You are a coding agent."}]
+            for i in range(n_turns):
+                msgs.append({"role": "user", "content": f"step {i}"})
+                msgs.append({
+                    "role": "assistant",
+                    "reasoning_content": f"thinking {i} " * 10,
+                    "content": f"run {i}",
+                    "tool_calls": [{"id": f"c_{i}", "type": "function", "function": {"name": "exec", "arguments": "{}"}}],
+                })
+                if i in (0, 2, 3):
+                    # Failing tool output (~5000 chars): turns 2 and 3 are the last 2 failing before watermark=4!
+                    tool_txt = f"Traceback (most recent call last):\\nAssertionError: fail_{i}\\n" + ("F" * 4800) + f"\\nEND_{i}"
+                else:
+                    # Verbose passing tool output (~5000 chars)
+                    tool_txt = f"exit_code=0 ok_{i} " + ("P" * 4800) + f" END_{i}"
+                msgs.append({"role": "tool", "tool_call_id": f"c_{i}", "content": tool_txt})
+            return msgs
+
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+        b7 = json.dumps({"messages": make_msgs(7)}).encode()
+        conn.request("POST", "/v1/chat/completions", body=b7, headers={"Content-Type": "application/json"})
+        r7 = json.loads(conn.getresponse().read())["echo"]["messages"]
+
+        b8 = json.dumps({"messages": make_msgs(8)}).encode()
+        conn.request("POST", "/v1/chat/completions", body=b8, headers={"Content-Type": "application/json"})
+        r8 = json.loads(conn.getresponse().read())["echo"]["messages"]
+
+        # Turns 0..3 are before watermark=4:
+        # Turn 0 (older failure, NOT in last 2) & Turn 1 (passing) -> compacted <= 1200 chars
+        t0 = r7[1 + 0 * 3 + 2]["content"]
+        t1 = r7[1 + 1 * 3 + 2]["content"]
+        # Turns 2 & 3 (LAST 2 failing tool outputs before watermark) -> preserved up to 3600 chars!
+        t2 = r7[1 + 2 * 3 + 2]["content"]
+        t3 = r7[1 + 3 * 3 + 2]["content"]
+        assert len(t0) <= 1250 and "compacted_tool_output" in t0, f"turn 0 len={len(t0)}"
+        assert len(t1) <= 1250 and "compacted_tool_output" in t1, f"turn 1 len={len(t1)}"
+        assert 2400 <= len(t2) <= 3650 and "failure_preserved=1" in t2, f"turn 2 len={len(t2)}"
+        assert 2400 <= len(t3) <= 3650 and "failure_preserved=1" in t3, f"turn 3 len={len(t3)}"
+        # Tail turn 4 preserved verbatim (> 4800 chars)
+        t4 = r7[1 + 4 * 3 + 2]["content"]
+        assert len(t4) > 4500, f"turn 4 should stay verbatim, got len={len(t4)}"
+        # Sticky prefix through watermark MUST stay 100% byte-identical between turn 7 and turn 8!
+        assert json.dumps(r7[:13]) == json.dumps(r8[:13]), "sticky failure-preserving prefix drifted!"
+        conn.close()
+        print(f"  [PASS] test_9_sim_compact_preserves_last_2_failing_tools (old={len(t1)}B, last2_fail={len(t2)}B/{len(t3)}B, sticky 100% identical)")
+    finally:
+        gw.terminate(); gw.wait(timeout=3); b.stop()
+
+
 def main():
     soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
     target = min(8192, hard) if hard != resource.RLIM_INFINITY else 8192
     if soft < target:
         resource.setrlimit(resource.RLIMIT_NOFILE, (target, hard))
     assert GATEWAY_BIN.exists(), f"missing binary: {GATEWAY_BIN}"
-    print("Running Zero-GIL C++20 kqueue gateway tests (7/7)...")
+    print("Running Zero-GIL C++20 kqueue gateway tests (9/9)...")
     test_1_health_and_metrics()
     test_2_json_and_keepalive_reuse()
     test_3_streaming_sse()
@@ -382,7 +506,9 @@ def main():
     test_5_sim_epoch_compaction()
     test_6_relax_strict_tools()
     asyncio.run(stress_256_sse())
-    print("ALL 7/7 GATEWAY TESTS PASSED!")
+    test_8_fallback_py_routing()
+    test_9_sim_compact_preserves_last_2_failing_tools()
+    print("ALL 9/9 GATEWAY TESTS PASSED!")
 
 
 if __name__ == "__main__":

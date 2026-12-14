@@ -3,6 +3,7 @@ __pycache__/
 .venv/
 logs/
 *.jsonl
+!sim/memory.jsonl
 *.mp4
 media/voxel-race/*-splash.log
 router-cpp/qwen4_m5_gateway

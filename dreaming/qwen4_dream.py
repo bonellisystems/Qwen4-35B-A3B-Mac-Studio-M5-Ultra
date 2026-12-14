@@ -28,17 +28,24 @@ def load_config(path: Path) -> dict:
         return tomllib.load(f)
 
 
-def write_report(cfg: dict, results: list[dict], effective_tier: int) -> Path:
+def write_report(
+    cfg: dict,
+    results: list[dict],
+    effective_tier: int,
+    sim_summary: dict | None = None,
+) -> Path:
     rdir = Path(os.path.expanduser(cfg["paths"]["reports_dir"]))
     rdir.mkdir(parents=True, exist_ok=True)
     stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d_%H%M%S")
     jpath = rdir / f"dream_{stamp}.json"
     mpath = rdir / f"dream_{stamp}.md"
-    payload = {
+    payload: dict = {
         "timestamp_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
         "effective_tier": effective_tier,
         "results": results,
     }
+    if sim_summary is not None:
+        payload["sim"] = sim_summary
     jpath.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     lines = [
         f"# Qwen4-35B-A3B Mac Studio M5 Ultra Nighttime Dream Report ({stamp} UTC)",
@@ -50,6 +57,15 @@ def write_report(cfg: dict, results: list[dict], effective_tier: int) -> Path:
     for r in results:
         det = ", ".join(f"{k}={v}" for k, v in r.items() if k not in ("tier", "status", "downtime_s", "promoted"))
         lines.append(f"| **Tier {r.get('tier')}** | `{r.get('status')}` | `{r.get('downtime_s', 0.0)}s` | `{r.get('promoted', False)}` | {det} |")
+    if sim_summary is not None:
+        v = sim_summary.get("verdicts") or {}
+        lines.extend([
+            "",
+            "## Self-Improvement Memory (SIM — arXiv:2611.18856)",
+            f"- **Total Records:** `{sim_summary.get('total_records', 0)}` "
+            f"(retained=`{v.get('retained', 0)}`, revised=`{v.get('revised', 0)}`, discarded=`{v.get('discarded', 0)}`)",
+            f"- **Problem Clusters:** `{len(sim_summary.get('problem_clusters') or {})}`",
+        ])
     mpath.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return mpath
 
@@ -117,10 +133,13 @@ def cmd_schedule_plist(cfg: dict, hour: int, minute: int, tier: int) -> int:
     return 0
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="qwen4-dream")
     ap.add_argument("--config", default=str(DEFAULT_CFG_PATH))
-    sub = ap.add_subparsers(dest="cmd", required=True)
+    ap.add_argument("--sim-report", action="store_true", help="Print Self-Improvement Memory (SIM) report and exit")
+    ap.add_argument("--sim-json", action="store_true", help="Emit JSON for --sim-report")
+    ap.add_argument("--sim-memory", default=None, help="Optional path to SIM memory.jsonl")
+    sub = ap.add_subparsers(dest="cmd", required=False)
     sub.add_parser("status")
     sub.add_parser("rollback")
     p_pl = sub.add_parser("schedule-plist")
@@ -131,7 +150,25 @@ def main() -> int:
     p_run.add_argument("--tier", type=int, choices=(1, 2, 3), default=None)
     p_run.add_argument("--accept-downtime-window", action="store_true")
     p_run.add_argument("--dry-run", action="store_true")
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
+
+    if args.sim_report:
+        repo_root = Path(__file__).resolve().parents[1]
+        if str(repo_root) not in sys.path:
+            sys.path.insert(0, str(repo_root))
+        from sim.sim_memory import load_default_memory
+
+        mem = load_default_memory(args.sim_memory)
+        inv = mem.verify_invariants(check_opsec=True)
+        summ = mem.summarize()
+        if args.sim_json:
+            print(json.dumps({"invariants": inv, "summary": summ}, indent=2))
+        else:
+            print(mem.render_markdown_report())
+        return 0 if inv["ok"] else 1
+
+    if not args.cmd:
+        ap.error("one of status, rollback, schedule-plist, run, or --sim-report is required")
 
     cfg = load_config(Path(args.config).expanduser())
     if args.cmd == "status":
@@ -154,7 +191,18 @@ def main() -> int:
             print(f"Report: {mpath}")
             return 2
 
-    mpath = write_report(cfg, results, tier)
+    sim_sum = None
+    try:
+        repo_root = Path(__file__).resolve().parents[1]
+        if str(repo_root) not in sys.path:
+            sys.path.insert(0, str(repo_root))
+        from sim.sim_memory import load_default_memory
+
+        sim_sum = load_default_memory(args.sim_memory).summarize()
+    except Exception:
+        sim_sum = None
+
+    mpath = write_report(cfg, results, tier, sim_summary=sim_sum)
     print(json.dumps(results, indent=2))
     print(f"Report: {mpath}")
     return 0
