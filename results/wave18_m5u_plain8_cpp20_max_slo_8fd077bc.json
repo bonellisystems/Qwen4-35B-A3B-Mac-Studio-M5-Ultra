@@ -1,0 +1,1016 @@
+{
+  "section1_config": {
+    "timestamp": "2026-12-13T19:07:00",
+    "label": "wave18_m5u_plain8_cpp20_max_slo_8fd077bc",
+    "model": "bonelli/Qwen4-35B-A3B-M5-PLAIN8",
+    "url": "http://127.0.0.1:18892",
+    "hardware": {
+      "chip": "Apple M5 Ultra",
+      "gpu_model": "Apple M5 Ultra",
+      "gpu_cores": 80,
+      "unified_memory_gib": 512.0,
+      "macos_version": "27.2.1 (26B131)"
+    },
+    "engine_bin": "/Users/michaeldeblok/bonelli-splash-m5/build/splash",
+    "engine_git": {
+      "repo": "/Users/michaeldeblok/bonelli-splash-m5",
+      "branch": "m5-ultra-max",
+      "commit": "8fd077bc",
+      "dirty": false
+    },
+    "server_pid": 26811,
+    "server_cmdline": "/Users/michaeldeblok/bonelli-splash-m5/.venv/bin/python -u -P -m server.server /Users/michaeldeblok/bonelli-splash-m5/install/models/.resolved/2f8353612298d78d57c51c167620a257149548af53e6ef2c475ad4820f0a3913 --model bonelli/Qwen4-35B-A3B-M5-PLAIN8 --binary /Users/michaeldeblok/bonelli-splash-m5/build/splash --port 18891 --serve-record /Users/michaeldeblok/bonelli-splash-m5/build/runtime/serve-18891.json --no-webui --max-memory=365072220160 --max-context=131072 --ple-memory=25769803776 --state-format=bf16 --cached-states=exact --queue-size=512 --max-concurrent-requests=384 --decode-share=0.0 --prefill-first --activations=auto",
+    "server_log": "/tmp/wave18_slo_server.log",
+    "server_banner": [],
+    "kv_cache_quant": "INT8",
+    "speculative_flags": "DFlash2-4row-causal + PLAIN8-NAX-W18 + sg_m16 + M32-fused-sparse",
+    "prefix_cache_enabled": true,
+    "model_config": {
+      "model_dir": "/Users/michaeldeblok/models/qwen4/bonelli--Qwen4-35B-A3B-M5-PLAIN8",
+      "model_type": "qwen4_moe_text",
+      "num_hidden_layers": 40,
+      "hidden_size": 2048,
+      "max_position_embeddings": 1048576,
+      "quantization": {
+        "bits": 8,
+        "group_size": 64,
+        "mode": "affine",
+        "per_tensor_variants": [
+          {
+            "mode": "affine",
+            "bits": 8,
+            "group_size": 64
+          }
+        ]
+      }
+    },
+    "sampling": {
+      "temperature": 0.0,
+      "top_p": null,
+      "top_k": null,
+      "min_p": null
+    },
+    "env_overrides": {}
+  },
+  "section2_speed": {
+    "concurrency": {
+      "off": {
+        "levels": [
+          {
+            "streams": 1,
+            "thinking": false,
+            "max_tokens": 256,
+            "ok": 1,
+            "fail": 0,
+            "errors": [],
+            "wall_s": 1.499,
+            "total_tokens": 256,
+            "agg_tps": 170.83,
+            "per_stream_mean_tps": 176.87,
+            "per_stream_median_tps": 176.87,
+            "per_stream_min_tps": 176.87,
+            "requests_per_sec": 0.6673,
+            "ttft": {
+              "p50_ms": 56.0,
+              "p95_ms": 56.0,
+              "p99_ms": 56.0,
+              "mean_ms": 56.0,
+              "n": 1
+            },
+            "ttfat": {
+              "p50_ms": 56.0,
+              "p95_ms": 56.0,
+              "p99_ms": 56.0,
+              "mean_ms": 56.0,
+              "n": 1
+            },
+            "itl": {
+              "p50_ms": 0.03,
+              "p95_ms": 17.78,
+              "p99_ms": 19.02,
+              "mean_ms": 5.65,
+              "n": 255
+            },
+            "slo_pass_p95_mean": true,
+            "slo_pass_max_min": true,
+            "memory": {
+              "peak_gpu_in_use_gib": 92.85,
+              "peak_gpu_alloc_gib": 92.9,
+              "peak_rss_gib": 0.6,
+              "swap_start_mb": 0.0,
+              "swap_peak_mb": 0.0,
+              "swap_delta_mb": 0.0,
+              "samples": 6
+            }
+          },
+          {
+            "streams": 16,
+            "thinking": false,
+            "max_tokens": 256,
+            "ok": 16,
+            "fail": 0,
+            "errors": [],
+            "wall_s": 3.396,
+            "total_tokens": 4096,
+            "agg_tps": 1206.29,
+            "per_stream_mean_tps": 86.44,
+            "per_stream_median_tps": 85.6,
+            "per_stream_min_tps": 80.58,
+            "requests_per_sec": 4.7121,
+            "ttft": {
+              "p50_ms": 228.74,
+              "p95_ms": 229.95,
+              "p99_ms": 229.97,
+              "mean_ms": 217.4,
+              "n": 16
+            },
+            "ttfat": {
+              "p50_ms": 228.74,
+              "p95_ms": 229.95,
+              "p99_ms": 229.97,
+              "mean_ms": 217.4,
+              "n": 16
+            },
+            "itl": {
+              "p50_ms": 0.37,
+              "p95_ms": 39.91,
+              "p99_ms": 41.64,
+              "mean_ms": 11.6,
+              "n": 4080
+            },
+            "slo_pass_p95_mean": true,
+            "slo_pass_max_min": true,
+            "memory": {
+              "peak_gpu_in_use_gib": 95.49,
+              "peak_gpu_alloc_gib": 95.56,
+              "peak_rss_gib": 0.6,
+              "swap_start_mb": 0.0,
+              "swap_peak_mb": 0.0,
+              "swap_delta_mb": 0.0,
+              "samples": 11
+            }
+          },
+          {
+            "streams": 64,
+            "thinking": false,
+            "max_tokens": 256,
+            "ok": 64,
+            "fail": 0,
+            "errors": [],
+            "wall_s": 6.008,
+            "total_tokens": 16384,
+            "agg_tps": 2727.06,
+            "per_stream_mean_tps": 50.55,
+            "per_stream_median_tps": 49.17,
+            "per_stream_min_tps": 46.33,
+            "requests_per_sec": 10.6526,
+            "ttft": {
+              "p50_ms": 496.11,
+              "p95_ms": 501.15,
+              "p99_ms": 501.48,
+              "mean_ms": 489.33,
+              "n": 64
+            },
+            "ttfat": {
+              "p50_ms": 496.11,
+              "p95_ms": 501.15,
+              "p99_ms": 501.48,
+              "mean_ms": 489.33,
+              "n": 64
+            },
+            "itl": {
+              "p50_ms": 1.54,
+              "p95_ms": 63.97,
+              "p99_ms": 67.71,
+              "mean_ms": 19.89,
+              "n": 16312
+            },
+            "slo_pass_p95_mean": true,
+            "slo_pass_max_min": true,
+            "memory": {
+              "peak_gpu_in_use_gib": 105.1,
+              "peak_gpu_alloc_gib": 105.17,
+              "peak_rss_gib": 0.6,
+              "swap_start_mb": 0.0,
+              "swap_peak_mb": 0.0,
+              "swap_delta_mb": 0.0,
+              "samples": 18
+            }
+          },
+          {
+            "streams": 128,
+            "thinking": false,
+            "max_tokens": 256,
+            "ok": 128,
+            "fail": 0,
+            "errors": [],
+            "wall_s": 8.969,
+            "total_tokens": 32768,
+            "agg_tps": 3653.39,
+            "per_stream_mean_tps": 32.59,
+            "per_stream_median_tps": 32.36,
+            "per_stream_min_tps": 30.54,
+            "requests_per_sec": 14.2711,
+            "ttft": {
+              "p50_ms": 579.58,
+              "p95_ms": 873.58,
+              "p99_ms": 874.7,
+              "mean_ms": 657.84,
+              "n": 128
+            },
+            "ttfat": {
+              "p50_ms": 579.58,
+              "p95_ms": 873.58,
+              "p99_ms": 874.7,
+              "mean_ms": 657.84,
+              "n": 128
+            },
+            "itl": {
+              "p50_ms": 3.4,
+              "p95_ms": 89.01,
+              "p99_ms": 96.4,
+              "mean_ms": 30.76,
+              "n": 32628
+            },
+            "slo_pass_p95_mean": true,
+            "slo_pass_max_min": true,
+            "memory": {
+              "peak_gpu_in_use_gib": 120.8,
+              "peak_gpu_alloc_gib": 120.87,
+              "peak_rss_gib": 0.61,
+              "swap_start_mb": 0.0,
+              "swap_peak_mb": 0.0,
+              "swap_delta_mb": 0.0,
+              "samples": 26
+            }
+          },
+          {
+            "streams": 192,
+            "thinking": false,
+            "max_tokens": 256,
+            "ok": 192,
+            "fail": 0,
+            "errors": [],
+            "wall_s": 11.937,
+            "total_tokens": 49152,
+            "agg_tps": 4117.49,
+            "per_stream_mean_tps": 24.03,
+            "per_stream_median_tps": 23.98,
+            "per_stream_min_tps": 21.97,
+            "requests_per_sec": 16.0839,
+            "ttft": {
+              "p50_ms": 873.69,
+              "p95_ms": 1201.42,
+              "p99_ms": 1202.45,
+              "mean_ms": 792.86,
+              "n": 192
+            },
+            "ttfat": {
+              "p50_ms": 873.69,
+              "p95_ms": 1201.42,
+              "p99_ms": 1202.45,
+              "mean_ms": 792.86,
+              "n": 192
+            },
+            "itl": {
+              "p50_ms": 5.63,
+              "p95_ms": 111.42,
+              "p99_ms": 124.0,
+              "mean_ms": 41.74,
+              "n": 48936
+            },
+            "slo_pass_p95_mean": true,
+            "slo_pass_max_min": true,
+            "memory": {
+              "peak_gpu_in_use_gib": 140.95,
+              "peak_gpu_alloc_gib": 141.02,
+              "peak_rss_gib": 0.62,
+              "swap_start_mb": 0.0,
+              "swap_peak_mb": 0.0,
+              "swap_delta_mb": 0.0,
+              "samples": 33
+            }
+          },
+          {
+            "streams": 256,
+            "thinking": false,
+            "max_tokens": 256,
+            "ok": 256,
+            "fail": 0,
+            "errors": [],
+            "wall_s": 14.797,
+            "total_tokens": 65536,
+            "agg_tps": 4429.06,
+            "per_stream_mean_tps": 19.38,
+            "per_stream_median_tps": 19.38,
+            "per_stream_min_tps": 17.72,
+            "requests_per_sec": 17.301,
+            "ttft": {
+              "p50_ms": 862.72,
+              "p95_ms": 1515.58,
+              "p99_ms": 1517.83,
+              "mean_ms": 989.37,
+              "n": 256
+            },
+            "ttfat": {
+              "p50_ms": 862.72,
+              "p95_ms": 1515.58,
+              "p99_ms": 1517.83,
+              "mean_ms": 989.37,
+              "n": 256
+            },
+            "itl": {
+              "p50_ms": 8.32,
+              "p95_ms": 131.18,
+              "p99_ms": 152.55,
+              "mean_ms": 51.74,
+              "n": 65275
+            },
+            "slo_pass_p95_mean": true,
+            "slo_pass_max_min": true,
+            "memory": {
+              "peak_gpu_in_use_gib": 165.55,
+              "peak_gpu_alloc_gib": 165.63,
+              "peak_rss_gib": 0.62,
+              "swap_start_mb": 0.0,
+              "swap_peak_mb": 0.0,
+              "swap_delta_mb": 0.0,
+              "samples": 40
+            }
+          },
+          {
+            "streams": 288,
+            "thinking": false,
+            "max_tokens": 256,
+            "ok": 288,
+            "fail": 0,
+            "errors": [],
+            "wall_s": 16.624,
+            "total_tokens": 73728,
+            "agg_tps": 4435.09,
+            "per_stream_mean_tps": 17.01,
+            "per_stream_median_tps": 16.91,
+            "per_stream_min_tps": 15.49,
+            "requests_per_sec": 17.3246,
+            "ttft": {
+              "p50_ms": 901.47,
+              "p95_ms": 1621.15,
+              "p99_ms": 1622.58,
+              "mean_ms": 1012.18,
+              "n": 288
+            },
+            "ttfat": {
+              "p50_ms": 901.47,
+              "p95_ms": 1621.15,
+              "p99_ms": 1622.58,
+              "mean_ms": 1012.18,
+              "n": 288
+            },
+            "itl": {
+              "p50_ms": 9.3,
+              "p95_ms": 154.61,
+              "p99_ms": 176.64,
+              "mean_ms": 58.93,
+              "n": 73427
+            },
+            "slo_pass_p95_mean": true,
+            "slo_pass_max_min": true,
+            "memory": {
+              "peak_gpu_in_use_gib": 188.9,
+              "peak_gpu_alloc_gib": 188.95,
+              "peak_rss_gib": 0.58,
+              "swap_start_mb": 0.0,
+              "swap_peak_mb": 0.0,
+              "swap_delta_mb": 0.0,
+              "samples": 45
+            }
+          },
+          {
+            "streams": 304,
+            "thinking": false,
+            "max_tokens": 256,
+            "ok": 304,
+            "fail": 0,
+            "errors": [],
+            "wall_s": 17.386,
+            "total_tokens": 77824,
+            "agg_tps": 4476.27,
+            "per_stream_mean_tps": 16.3,
+            "per_stream_median_tps": 16.23,
+            "per_stream_min_tps": 15.02,
+            "requests_per_sec": 17.4854,
+            "ttft": {
+              "p50_ms": 1225.54,
+              "p95_ms": 1668.9,
+              "p99_ms": 1671.91,
+              "mean_ms": 1071.08,
+              "n": 304
+            },
+            "ttfat": {
+              "p50_ms": 1225.54,
+              "p95_ms": 1668.9,
+              "p99_ms": 1671.91,
+              "mean_ms": 1071.08,
+              "n": 304
+            },
+            "itl": {
+              "p50_ms": 9.62,
+              "p95_ms": 160.88,
+              "p99_ms": 177.5,
+              "mean_ms": 61.46,
+              "n": 77508
+            },
+            "slo_pass_p95_mean": true,
+            "slo_pass_max_min": true,
+            "memory": {
+              "peak_gpu_in_use_gib": 211.71,
+              "peak_gpu_alloc_gib": 211.78,
+              "peak_rss_gib": 0.58,
+              "swap_start_mb": 0.0,
+              "swap_peak_mb": 0.0,
+              "swap_delta_mb": 0.0,
+              "samples": 47
+            }
+          },
+          {
+            "streams": 312,
+            "thinking": false,
+            "max_tokens": 256,
+            "ok": 312,
+            "fail": 0,
+            "errors": [],
+            "wall_s": 17.602,
+            "total_tokens": 79872,
+            "agg_tps": 4537.76,
+            "per_stream_mean_tps": 16.04,
+            "per_stream_median_tps": 15.99,
+            "per_stream_min_tps": 14.74,
+            "requests_per_sec": 17.7256,
+            "ttft": {
+              "p50_ms": 1316.08,
+              "p95_ms": 1672.47,
+              "p99_ms": 1674.01,
+              "mean_ms": 1061.38,
+              "n": 312
+            },
+            "ttfat": {
+              "p50_ms": 1316.08,
+              "p95_ms": 1672.47,
+              "p99_ms": 1674.01,
+              "mean_ms": 1061.38,
+              "n": 312
+            },
+            "itl": {
+              "p50_ms": 10.32,
+              "p95_ms": 161.99,
+              "p99_ms": 184.55,
+              "mean_ms": 62.47,
+              "n": 79546
+            },
+            "slo_pass_p95_mean": true,
+            "slo_pass_max_min": false,
+            "memory": {
+              "peak_gpu_in_use_gib": 234.17,
+              "peak_gpu_alloc_gib": 234.25,
+              "peak_rss_gib": 0.58,
+              "swap_start_mb": 0.0,
+              "swap_peak_mb": 0.0,
+              "swap_delta_mb": 0.0,
+              "samples": 47
+            }
+          },
+          {
+            "streams": 316,
+            "thinking": false,
+            "max_tokens": 256,
+            "ok": 316,
+            "fail": 0,
+            "errors": [],
+            "wall_s": 17.916,
+            "total_tokens": 80896,
+            "agg_tps": 4515.27,
+            "per_stream_mean_tps": 15.85,
+            "per_stream_median_tps": 15.76,
+            "per_stream_min_tps": 14.55,
+            "requests_per_sec": 17.6378,
+            "ttft": {
+              "p50_ms": 894.31,
+              "p95_ms": 1681.66,
+              "p99_ms": 1683.5,
+              "mean_ms": 1072.78,
+              "n": 316
+            },
+            "ttfat": {
+              "p50_ms": 894.31,
+              "p95_ms": 1681.66,
+              "p99_ms": 1683.5,
+              "mean_ms": 1072.78,
+              "n": 316
+            },
+            "itl": {
+              "p50_ms": 10.42,
+              "p95_ms": 166.38,
+              "p99_ms": 186.85,
+              "mean_ms": 63.24,
+              "n": 80541
+            },
+            "slo_pass_p95_mean": true,
+            "slo_pass_max_min": false,
+            "memory": {
+              "peak_gpu_in_use_gib": 256.56,
+              "peak_gpu_alloc_gib": 256.64,
+              "peak_rss_gib": 0.58,
+              "swap_start_mb": 0.0,
+              "swap_peak_mb": 0.0,
+              "swap_delta_mb": 0.0,
+              "samples": 48
+            }
+          },
+          {
+            "streams": 320,
+            "thinking": false,
+            "max_tokens": 256,
+            "ok": 320,
+            "fail": 0,
+            "errors": [],
+            "wall_s": 18.226,
+            "total_tokens": 81920,
+            "agg_tps": 4494.71,
+            "per_stream_mean_tps": 15.52,
+            "per_stream_median_tps": 15.45,
+            "per_stream_min_tps": 14.29,
+            "requests_per_sec": 17.5575,
+            "ttft": {
+              "p50_ms": 1309.68,
+              "p95_ms": 1703.17,
+              "p99_ms": 1705.66,
+              "mean_ms": 1087.41,
+              "n": 320
+            },
+            "ttfat": {
+              "p50_ms": 1309.68,
+              "p95_ms": 1703.17,
+              "p99_ms": 1705.66,
+              "mean_ms": 1087.41,
+              "n": 320
+            },
+            "itl": {
+              "p50_ms": 10.56,
+              "p95_ms": 170.78,
+              "p99_ms": 196.06,
+              "mean_ms": 64.6,
+              "n": 81578
+            },
+            "slo_pass_p95_mean": true,
+            "slo_pass_max_min": false,
+            "memory": {
+              "peak_gpu_in_use_gib": 279.1,
+              "peak_gpu_alloc_gib": 279.17,
+              "peak_rss_gib": 0.58,
+              "swap_start_mb": 0.0,
+              "swap_peak_mb": 0.0,
+              "swap_delta_mb": 0.0,
+              "samples": 49
+            }
+          },
+          {
+            "streams": 324,
+            "thinking": false,
+            "max_tokens": 256,
+            "ok": 324,
+            "fail": 0,
+            "errors": [],
+            "wall_s": 18.728,
+            "total_tokens": 82944,
+            "agg_tps": 4428.81,
+            "per_stream_mean_tps": 14.95,
+            "per_stream_median_tps": 14.93,
+            "per_stream_min_tps": 13.83,
+            "requests_per_sec": 17.3,
+            "ttft": {
+              "p50_ms": 1330.56,
+              "p95_ms": 1719.21,
+              "p99_ms": 1721.04,
+              "mean_ms": 1093.02,
+              "n": 324
+            },
+            "ttfat": {
+              "p50_ms": 1330.56,
+              "p95_ms": 1719.21,
+              "p99_ms": 1721.04,
+              "mean_ms": 1093.02,
+              "n": 324
+            },
+            "itl": {
+              "p50_ms": 10.19,
+              "p95_ms": 180.92,
+              "p99_ms": 223.42,
+              "mean_ms": 67.03,
+              "n": 82586
+            },
+            "slo_pass_p95_mean": false,
+            "slo_pass_max_min": false,
+            "memory": {
+              "peak_gpu_in_use_gib": 302.05,
+              "peak_gpu_alloc_gib": 302.12,
+              "peak_rss_gib": 0.58,
+              "swap_start_mb": 0.0,
+              "swap_peak_mb": 0.0,
+              "swap_delta_mb": 0.0,
+              "samples": 50
+            }
+          },
+          {
+            "streams": 328,
+            "thinking": false,
+            "max_tokens": 256,
+            "ok": 328,
+            "fail": 0,
+            "errors": [],
+            "wall_s": 18.718,
+            "total_tokens": 83968,
+            "agg_tps": 4485.83,
+            "per_stream_mean_tps": 15.1,
+            "per_stream_median_tps": 15.01,
+            "per_stream_min_tps": 13.79,
+            "requests_per_sec": 17.5228,
+            "ttft": {
+              "p50_ms": 1357.56,
+              "p95_ms": 1744.5,
+              "p99_ms": 1746.38,
+              "mean_ms": 1106.08,
+              "n": 328
+            },
+            "ttfat": {
+              "p50_ms": 1357.56,
+              "p95_ms": 1744.5,
+              "p99_ms": 1746.38,
+              "mean_ms": 1106.08,
+              "n": 328
+            },
+            "itl": {
+              "p50_ms": 10.48,
+              "p95_ms": 178.81,
+              "p99_ms": 201.87,
+              "mean_ms": 66.38,
+              "n": 83623
+            },
+            "slo_pass_p95_mean": true,
+            "slo_pass_max_min": false,
+            "memory": {
+              "peak_gpu_in_use_gib": 325.23,
+              "peak_gpu_alloc_gib": 325.31,
+              "peak_rss_gib": 0.58,
+              "swap_start_mb": 0.0,
+              "swap_peak_mb": 0.0,
+              "swap_delta_mb": 0.0,
+              "samples": 50
+            }
+          },
+          {
+            "streams": 332,
+            "thinking": false,
+            "max_tokens": 256,
+            "ok": 332,
+            "fail": 0,
+            "errors": [],
+            "wall_s": 19.202,
+            "total_tokens": 84992,
+            "agg_tps": 4426.31,
+            "per_stream_mean_tps": 14.66,
+            "per_stream_median_tps": 14.63,
+            "per_stream_min_tps": 13.42,
+            "requests_per_sec": 17.2903,
+            "ttft": {
+              "p50_ms": 1341.25,
+              "p95_ms": 1758.9,
+              "p99_ms": 1761.27,
+              "mean_ms": 1116.79,
+              "n": 332
+            },
+            "ttfat": {
+              "p50_ms": 1341.25,
+              "p95_ms": 1758.9,
+              "p99_ms": 1761.27,
+              "mean_ms": 1116.79,
+              "n": 332
+            },
+            "itl": {
+              "p50_ms": 10.58,
+              "p95_ms": 185.02,
+              "p99_ms": 228.62,
+              "mean_ms": 68.37,
+              "n": 84629
+            },
+            "slo_pass_p95_mean": false,
+            "slo_pass_max_min": false,
+            "memory": {
+              "peak_gpu_in_use_gib": 341.27,
+              "peak_gpu_alloc_gib": 341.34,
+              "peak_rss_gib": 0.58,
+              "swap_start_mb": 0.0,
+              "swap_peak_mb": 0.0,
+              "swap_delta_mb": 0.0,
+              "samples": 52
+            }
+          },
+          {
+            "streams": 336,
+            "thinking": false,
+            "max_tokens": 256,
+            "ok": 336,
+            "fail": 0,
+            "errors": [],
+            "wall_s": 19.636,
+            "total_tokens": 86016,
+            "agg_tps": 4380.54,
+            "per_stream_mean_tps": 14.29,
+            "per_stream_median_tps": 14.25,
+            "per_stream_min_tps": 13.22,
+            "requests_per_sec": 17.1115,
+            "ttft": {
+              "p50_ms": 1304.83,
+              "p95_ms": 1813.57,
+              "p99_ms": 1815.09,
+              "mean_ms": 1144.56,
+              "n": 336
+            },
+            "ttfat": {
+              "p50_ms": 1304.83,
+              "p95_ms": 1813.57,
+              "p99_ms": 1815.09,
+              "mean_ms": 1144.56,
+              "n": 336
+            },
+            "itl": {
+              "p50_ms": 10.87,
+              "p95_ms": 186.19,
+              "p99_ms": 202.92,
+              "mean_ms": 70.1,
+              "n": 85650
+            },
+            "slo_pass_p95_mean": false,
+            "slo_pass_max_min": false,
+            "memory": {
+              "peak_gpu_in_use_gib": 341.27,
+              "peak_gpu_alloc_gib": 341.34,
+              "peak_rss_gib": 0.58,
+              "swap_start_mb": 0.0,
+              "swap_peak_mb": 0.0,
+              "swap_delta_mb": 0.0,
+              "samples": 53
+            }
+          },
+          {
+            "streams": 340,
+            "thinking": false,
+            "max_tokens": 256,
+            "ok": 340,
+            "fail": 0,
+            "errors": [],
+            "wall_s": 19.409,
+            "total_tokens": 87040,
+            "agg_tps": 4484.53,
+            "per_stream_mean_tps": 14.58,
+            "per_stream_median_tps": 14.57,
+            "per_stream_min_tps": 13.33,
+            "requests_per_sec": 17.5177,
+            "ttft": {
+              "p50_ms": 1265.32,
+              "p95_ms": 1775.72,
+              "p99_ms": 1849.57,
+              "mean_ms": 1161.04,
+              "n": 340
+            },
+            "ttfat": {
+              "p50_ms": 1265.32,
+              "p95_ms": 1775.72,
+              "p99_ms": 1849.57,
+              "mean_ms": 1161.04,
+              "n": 340
+            },
+            "itl": {
+              "p50_ms": 10.74,
+              "p95_ms": 184.67,
+              "p99_ms": 201.37,
+              "mean_ms": 68.75,
+              "n": 86680
+            },
+            "slo_pass_p95_mean": false,
+            "slo_pass_max_min": false,
+            "memory": {
+              "peak_gpu_in_use_gib": 291.33,
+              "peak_gpu_alloc_gib": 291.4,
+              "peak_rss_gib": 0.58,
+              "swap_start_mb": 0.0,
+              "swap_peak_mb": 0.0,
+              "swap_delta_mb": 0.0,
+              "samples": 52
+            }
+          },
+          {
+            "streams": 344,
+            "thinking": false,
+            "max_tokens": 256,
+            "ok": 344,
+            "fail": 0,
+            "errors": [],
+            "wall_s": 19.633,
+            "total_tokens": 88064,
+            "agg_tps": 4485.57,
+            "per_stream_mean_tps": 14.32,
+            "per_stream_median_tps": 14.23,
+            "per_stream_min_tps": 13.32,
+            "requests_per_sec": 17.5218,
+            "ttft": {
+              "p50_ms": 1164.65,
+              "p95_ms": 1812.66,
+              "p99_ms": 1814.84,
+              "mean_ms": 1142.87,
+              "n": 344
+            },
+            "ttfat": {
+              "p50_ms": 1164.65,
+              "p95_ms": 1812.66,
+              "p99_ms": 1814.84,
+              "mean_ms": 1142.87,
+              "n": 344
+            },
+            "itl": {
+              "p50_ms": 11.28,
+              "p95_ms": 187.66,
+              "p99_ms": 226.9,
+              "mean_ms": 69.99,
+              "n": 87689
+            },
+            "slo_pass_p95_mean": false,
+            "slo_pass_max_min": false,
+            "memory": {
+              "peak_gpu_in_use_gib": 315.65,
+              "peak_gpu_alloc_gib": 315.73,
+              "peak_rss_gib": 0.58,
+              "swap_start_mb": 0.0,
+              "swap_peak_mb": 0.0,
+              "swap_delta_mb": 0.0,
+              "samples": 53
+            }
+          },
+          {
+            "streams": 352,
+            "thinking": false,
+            "max_tokens": 256,
+            "ok": 352,
+            "fail": 0,
+            "errors": [],
+            "wall_s": 20.112,
+            "total_tokens": 90112,
+            "agg_tps": 4480.45,
+            "per_stream_mean_tps": 13.97,
+            "per_stream_median_tps": 13.9,
+            "per_stream_min_tps": 12.93,
+            "requests_per_sec": 17.5017,
+            "ttft": {
+              "p50_ms": 1322.43,
+              "p95_ms": 1837.53,
+              "p99_ms": 1865.15,
+              "mean_ms": 1177.15,
+              "n": 352
+            },
+            "ttfat": {
+              "p50_ms": 1322.43,
+              "p95_ms": 1837.53,
+              "p99_ms": 1865.15,
+              "mean_ms": 1177.15,
+              "n": 352
+            },
+            "itl": {
+              "p50_ms": 11.06,
+              "p95_ms": 195.08,
+              "p99_ms": 241.28,
+              "mean_ms": 71.72,
+              "n": 89732
+            },
+            "slo_pass_p95_mean": false,
+            "slo_pass_max_min": false,
+            "memory": {
+              "peak_gpu_in_use_gib": 340.85,
+              "peak_gpu_alloc_gib": 340.92,
+              "peak_rss_gib": 0.58,
+              "swap_start_mb": 0.0,
+              "swap_peak_mb": 0.0,
+              "swap_delta_mb": 0.0,
+              "samples": 54
+            }
+          },
+          {
+            "streams": 368,
+            "thinking": false,
+            "max_tokens": 256,
+            "ok": 368,
+            "fail": 0,
+            "errors": [],
+            "wall_s": 21.208,
+            "total_tokens": 94208,
+            "agg_tps": 4442.13,
+            "per_stream_mean_tps": 13.34,
+            "per_stream_median_tps": 13.27,
+            "per_stream_min_tps": 12.2,
+            "requests_per_sec": 17.3521,
+            "ttft": {
+              "p50_ms": 1233.88,
+              "p95_ms": 2128.17,
+              "p99_ms": 2131.25,
+              "mean_ms": 1241.87,
+              "n": 368
+            },
+            "ttfat": {
+              "p50_ms": 1233.88,
+              "p95_ms": 2128.17,
+              "p99_ms": 2131.25,
+              "mean_ms": 1241.87,
+              "n": 368
+            },
+            "itl": {
+              "p50_ms": 11.85,
+              "p95_ms": 199.56,
+              "p99_ms": 254.48,
+              "mean_ms": 75.13,
+              "n": 93817
+            },
+            "slo_pass_p95_mean": false,
+            "slo_pass_max_min": false,
+            "memory": {
+              "peak_gpu_in_use_gib": 341.1,
+              "peak_gpu_alloc_gib": 341.18,
+              "peak_rss_gib": 0.58,
+              "swap_start_mb": 0.0,
+              "swap_peak_mb": 0.0,
+              "swap_delta_mb": 0.0,
+              "samples": 57
+            }
+          },
+          {
+            "streams": 384,
+            "thinking": false,
+            "max_tokens": 256,
+            "ok": 384,
+            "fail": 0,
+            "errors": [],
+            "wall_s": 21.879,
+            "total_tokens": 98304,
+            "agg_tps": 4493.1,
+            "per_stream_mean_tps": 12.85,
+            "per_stream_median_tps": 12.82,
+            "per_stream_min_tps": 11.86,
+            "requests_per_sec": 17.5512,
+            "ttft": {
+              "p50_ms": 1319.97,
+              "p95_ms": 2063.94,
+              "p99_ms": 2065.74,
+              "mean_ms": 1251.93,
+              "n": 384
+            },
+            "ttfat": {
+              "p50_ms": 1319.97,
+              "p95_ms": 2063.94,
+              "p99_ms": 2065.74,
+              "mean_ms": 1251.93,
+              "n": 384
+            },
+            "itl": {
+              "p50_ms": 12.92,
+              "p95_ms": 210.93,
+              "p99_ms": 259.43,
+              "mean_ms": 78.02,
+              "n": 97893
+            },
+            "slo_pass_p95_mean": false,
+            "slo_pass_max_min": false,
+            "memory": {
+              "peak_gpu_in_use_gib": 341.28,
+              "peak_gpu_alloc_gib": 341.35,
+              "peak_rss_gib": 0.59,
+              "swap_start_mb": 0.0,
+              "swap_peak_mb": 0.0,
+              "swap_delta_mb": 0.0,
+              "samples": 58
+            }
+          }
+        ],
+        "goodput_slo_ttft2s_ps15": {
+          "max_streams": 328,
+          "requests_per_sec": 17.5228,
+          "agg_tps": 4485.83,
+          "per_stream_mean_tps": 15.1,
+          "ttft_p95_ms": 1744.5
+        }
+      }
+    },
+    "depths": {
+      "off": {
+        "depths": [],
+        "oom_or_limit": null
+      }
+    }
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "url": "http://127.0.0.1:18892",
+  "model": "bonelli/Qwen4-35B-A3B-M5-PLAIN8",
+  "lanes_per_round": 328,
+  "rounds": 3,
+  "total_passed": 984,
+  "total_lanes": 984,
+  "contamination": 0,
+  "per_round": [
+    {
+      "round": 1,
+      "lanes": 328,
+      "passed": 328,
+      "failed": 0,
+      "wall_s": 1.752,
+      "sample_failures": []
+    },
+    {
+      "round": 2,
+      "lanes": 328,
+      "passed": 328,
+      "failed": 0,
+      "wall_s": 1.848,
+      "sample_failures": []
+    },
+    {
+      "round": 3,
+      "lanes": 328,
+      "passed": 328,
+      "failed": 0,
+      "wall_s": 1.889,
+      "sample_failures": []
+    }
+  ]
+}

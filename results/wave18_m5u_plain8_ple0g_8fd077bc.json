@@ -1,0 +1,65 @@
+{
+  "commit": "8fd077bc",
+  "model": "bonelli/Qwen4-35B-A3B-M5-PLAIN8",
+  "ple_memory": "256M",
+  "max_context": 262144,
+  "max_concurrent_requests": 1,
+  "idle_mem": {
+    "vram_gib": 42.28,
+    "swap_mib": 0.0
+  },
+  "post_c1_mem": {
+    "vram_gib": 43.72,
+    "swap_mib": 0.0
+  },
+  "cold_prefill": [
+    {
+      "label": "4K",
+      "prompt_tokens": 4793,
+      "cached_tokens": 0,
+      "ttft_ms": 321.35,
+      "prefill_tps": 14915.0,
+      "hit": true,
+      "vram_gib": 42.35,
+      "swap_mib": 0.0
+    },
+    {
+      "label": "8K",
+      "prompt_tokens": 9659,
+      "cached_tokens": 0,
+      "ttft_ms": 629.38,
+      "prefill_tps": 15346.7,
+      "hit": true,
+      "vram_gib": 42.5,
+      "swap_mib": 0.0
+    }
+  ],
+  "c1_five_summary": {
+    "Prose": {
+      "off": 131.3,
+      "low": 144.1,
+      "max": 153.9
+    },
+    "Code": {
+      "off": 280.6,
+      "low": 184.9,
+      "max": 163.7
+    },
+    "Chat": {
+      "off": 213.3,
+      "low": 146.8,
+      "max": 177.5
+    },
+    "JSON": {
+      "off": 155.0,
+      "low": 158.2,
+      "max": 161.2
+    },
+    "Agentic": {
+      "off": 225.5,
+      "low": 205.8,
+      "max": 219.0
+    }
+  },
+  "c1_five_leaks": 0
+}
