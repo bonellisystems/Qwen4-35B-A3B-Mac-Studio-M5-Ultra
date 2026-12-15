@@ -1,0 +1,238 @@
+{
+  "schema": "openllms-iq-standard/1.0",
+  "id": "mac-studio-m5-ultra-wave19-track4-auto-ifeval-bfcl-56f96d3d-t1",
+  "machine_id": "mac-studio-m5-ultra",
+  "date": "2026-12-14",
+  "started_at": "2026-12-14T09:26:52Z",
+  "finished_at": "2026-12-14T09:43:11Z",
+  "tier": 1,
+  "seed": 20261202,
+  "model": "qwen4-35b-a3b-auto",
+  "label": "wave19-track4-auto-ifeval-bfcl-56f96d3d",
+  "pack": "bonelli/Qwen4-35B-A3B-M5-PLAIN8 (Wave 19 Track 4 -auto schema/constraint verifier)",
+  "engine": "bonelli-splash-m5 @ 56f96d3d + qwen4_m5_router (40L+72L v2.2)",
+  "effort": "xhigh",
+  "harness": "inspect_ai 0.3.294 + inspect_evals 0.30.0",
+  "serving_config": {
+    "concurrency": 16,
+    "temperature": "server-default",
+    "top_p": "server-default",
+    "max_tokens": 73728
+  },
+  "summary": {
+    "composite_index": 89.34,
+    "n_pillars": 2,
+    "n_samples": 456,
+    "humaneval_rush_score_pct": null,
+    "humaneval_rush_wall_s": null,
+    "humaneval_rush_tps": null,
+    "wall_clock_s": 979.36,
+    "overall_comp_tps": 689.1,
+    "prompt_tokens": 124010,
+    "completion_tokens": 674829,
+    "reasoning_tokens": 379619,
+    "avg_completion_tokens": 1479.9,
+    "total_tokens": 817431,
+    "dsml_leaks": 0,
+    "dsml_leak_rate_pct": 0.0,
+    "empty_replies": 0,
+    "truncations": 0,
+    "token_limit_kills": 0,
+    "sample_errors": 0
+  },
+  "pillars": {
+    "bfcl_v3": {
+      "pillar": "Tool Calling",
+      "score_pct": 83.2,
+      "n": 256,
+      "wall_clock_s": 317.0,
+      "components": [
+        "bfcl_v3"
+      ]
+    },
+    "ifeval": {
+      "pillar": "Instruction Following",
+      "score_pct": 95.48,
+      "n": 200,
+      "wall_clock_s": 979.0,
+      "components": [
+        "ifeval"
+      ]
+    }
+  },
+  "benchmarks": [
+    {
+      "id": "bfcl_v3",
+      "pillar": "Tool Calling",
+      "pillar_group": "bfcl_v3",
+      "name": "BFCL v3 (256 stratified)",
+      "status": "success",
+      "n_target": 256,
+      "n_scored": 256,
+      "score_pct": 83.2,
+      "stderr_pct": 2.34,
+      "wall_clock_s": 317.0,
+      "agg_completion_tps": 245.6,
+      "prompt_tokens": 110048,
+      "completion_tokens": 77847,
+      "reasoning_tokens": 31432,
+      "avg_completion_tokens": 304.1,
+      "total_tokens": 206487,
+      "dsml_leaks": 0,
+      "empty_replies": 0,
+      "truncations": 0,
+      "token_limit_kills": 0,
+      "sample_errors": 0,
+      "metrics": {
+        "accuracy": 83.2,
+        "bfcl_scorer.accuracy": 83.2,
+        "stderr": 2.34,
+        "bfcl_scorer.stderr": 2.34,
+        "all": 83.2,
+        "bfcl_scorer.all": 83.2,
+        "irrelevance_acc": 82.86,
+        "bfcl_scorer.irrelevance_acc": 82.86,
+        "live_multiple_acc": 60.0,
+        "bfcl_scorer.live_multiple_acc": 60.0,
+        "live_parallel_acc": 93.75,
+        "bfcl_scorer.live_parallel_acc": 93.75,
+        "live_simple_acc": 85.29,
+        "bfcl_scorer.live_simple_acc": 85.29,
+        "multiple_acc": 76.47,
+        "bfcl_scorer.multiple_acc": 76.47,
+        "parallel_acc": 91.18,
+        "bfcl_scorer.parallel_acc": 91.18,
+        "parallel_multiple_acc": 88.24,
+        "bfcl_scorer.parallel_multiple_acc": 88.24,
+        "simple_python_acc": 94.12,
+        "bfcl_scorer.simple_python_acc": 94.12,
+        "all2": 2.34,
+        "bfcl_scorer.all2": 2.34,
+        "irrelevance_sterr": 6.46,
+        "bfcl_scorer.irrelevance_sterr": 6.46,
+        "live_multiple_sterr": 8.4,
+        "bfcl_scorer.live_multiple_sterr": 8.4,
+        "live_parallel_sterr": 6.25,
+        "bfcl_scorer.live_parallel_sterr": 6.25,
+        "live_simple_sterr": 6.17,
+        "bfcl_scorer.live_simple_sterr": 6.17,
+        "multiple_sterr": 7.38,
+        "bfcl_scorer.multiple_sterr": 7.38,
+        "parallel_sterr": 4.94,
+        "bfcl_scorer.parallel_sterr": 4.94,
+        "parallel_multiple_sterr": 5.61,
+        "bfcl_scorer.parallel_multiple_sterr": 5.61,
+        "simple_python_sterr": 4.1,
+        "bfcl_scorer.simple_python_sterr": 4.1
+      },
+      "breakdown": {
+        "irrelevance": {
+          "n": 35,
+          "correct": 29,
+          "pct": 82.86
+        },
+        "live_multiple": {
+          "n": 35,
+          "correct": 21,
+          "pct": 60.0
+        },
+        "live_parallel": {
+          "n": 16,
+          "correct": 15,
+          "pct": 93.75
+        },
+        "live_simple": {
+          "n": 34,
+          "correct": 29,
+          "pct": 85.29
+        },
+        "multiple": {
+          "n": 34,
+          "correct": 26,
+          "pct": 76.47
+        },
+        "parallel": {
+          "n": 34,
+          "correct": 31,
+          "pct": 91.18
+        },
+        "parallel_multiple": {
+          "n": 34,
+          "correct": 30,
+          "pct": 88.24
+        },
+        "simple_python": {
+          "n": 34,
+          "correct": 32,
+          "pct": 94.12
+        }
+      }
+    },
+    {
+      "id": "ifeval",
+      "pillar": "Instruction Following",
+      "pillar_group": "ifeval",
+      "name": "IFEval (200)",
+      "status": "success",
+      "n_target": 200,
+      "n_scored": 200,
+      "score_pct": 95.48,
+      "stderr_pct": 1.93,
+      "wall_clock_s": 979.0,
+      "agg_completion_tps": 609.8,
+      "prompt_tokens": 13962,
+      "completion_tokens": 596982,
+      "reasoning_tokens": 348187,
+      "avg_completion_tokens": 2984.9,
+      "total_tokens": 610944,
+      "dsml_leaks": 0,
+      "empty_replies": 0,
+      "truncations": 0,
+      "token_limit_kills": 0,
+      "sample_errors": 0,
+      "metrics": {
+        "prompt_strict_acc": 93.0,
+        "instruction_following.prompt_strict_acc": 93.0,
+        "prompt_strict_stderr": 1.81,
+        "instruction_following.prompt_strict_stderr": 1.81,
+        "prompt_loose_acc": 96.0,
+        "instruction_following.prompt_loose_acc": 96.0,
+        "prompt_loose_stderr": 1.39,
+        "instruction_following.prompt_loose_stderr": 1.39,
+        "inst_strict_acc": 95.5,
+        "instruction_following.inst_strict_acc": 95.5,
+        "inst_strict_stderr": 1.17,
+        "instruction_following.inst_strict_stderr": 1.17,
+        "inst_loose_acc": 97.43,
+        "instruction_following.inst_loose_acc": 97.43,
+        "inst_loose_stderr": 0.9,
+        "instruction_following.inst_loose_stderr": 0.9,
+        "final_acc": 95.48,
+        "instruction_following.final_acc": 95.48,
+        "final_stderr": 1.93,
+        "instruction_following.final_stderr": 1.93
+      }
+    }
+  ],
+  "truncation_forensics": {
+    "bfcl_v3": {
+      "non_truncated_n": 256,
+      "non_truncated_correct": 213,
+      "non_truncated_pct": 83.2,
+      "truncated_n": 0,
+      "truncated_correct": 0,
+      "server_truncations": 0,
+      "harness_token_limit_kills": 0
+    },
+    "ifeval": {
+      "non_truncated_n": 200,
+      "non_truncated_correct": 186,
+      "non_truncated_pct": 93.0,
+      "truncated_n": 0,
+      "truncated_correct": 0,
+      "server_truncations": 0,
+      "harness_token_limit_kills": 0
+    }
+  },
+  "notes": "Wave 19 orchestrated -auto (Draft-07 tool audit + constraint verifier, opt-in)"
+}

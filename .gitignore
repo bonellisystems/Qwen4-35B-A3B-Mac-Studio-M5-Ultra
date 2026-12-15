@@ -7,4 +7,7 @@ logs/
 *.mp4
 media/voxel-race/*-splash.log
 router-cpp/qwen4_m5_gateway
+router-cpp/test_qwen4_bpe
+router-cpp/test_splh
+results/wave20_chaos_10k_failures_*.json
 .DS_Store

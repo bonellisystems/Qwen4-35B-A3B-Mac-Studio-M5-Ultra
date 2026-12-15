@@ -11,6 +11,12 @@
 //   - Opt-in --fallback-py-url delegation for intelligence aliases (-auto/-r5/-best4/-loop/-loop-t3/-verify/-max,
 //     /v1/messages, X-Qwen4-* headers) while standard d=1 traffic stays 100% Zero-GIL C++20
 //   - Opt-in --relax-strict-tools compatibility hook (OFF by default; 100% byte-exact passthrough by default)
+//   - Opt-in Direct Zero-Python SPLH Engine Mode (--direct-splh-socket / --direct-splh-fd / --direct-splh-cmd
+//     + --tokenizer): multiplexes 640+ OpenAI HTTP/SSE chat/completions streams directly onto Splash's native
+//     C++ SPLH binary transport (Protocol v17) with in-process C++20 Qwen4 BPE, <think> splitting, and <1 ms Cancel!
+
+#include "qwen4_bpe.hpp"
+#include "splh_protocol.hpp"
 
 #include <arpa/inet.h>
 #include <cerrno>
@@ -29,10 +35,14 @@
 #include <sys/resource.h>
 #include <sys/socket.h>
 #include <sys/time.h>
+#include <sys/un.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 #include <algorithm>
 #include <array>
+#include <cmath>
+#include <ctime>
 #include <deque>
 #include <iostream>
 #include <limits>
@@ -42,6 +52,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <variant>
 #include <vector>
 
 namespace {
@@ -495,8 +506,16 @@ struct Config {
   uint16_t bind_port = 18892;
   std::vector<std::string> backend_urls;
   std::string fallback_py_url;
-  size_t max_pool_per_backend = 256;
-  size_t max_connecting_per_backend = 64;  // stay under macOS somaxconn=128 during burst connect storms
+  std::vector<std::string> direct_splh_sockets;
+  std::vector<std::string> direct_splh_cmds;
+  std::vector<int> direct_splh_fds;
+  std::string tokenizer_path;
+  std::string model_id = "qwen4-35b-a3b";
+  std::string default_effort = "high";
+  uint64_t request_timeout_ms = 300'000;
+  uint32_t default_max_tokens = 4096;
+  size_t max_pool_per_backend = 1024;
+  size_t max_connecting_per_backend = 128;  // smooth 640+ burst ramps while protecting backend SYN backlog
   int idle_pool_seconds = 30;
   int connect_timeout_ms = 5000;
   int backend_cooldown_ms = 2000;
@@ -509,6 +528,10 @@ struct Config {
   size_t sim_preserve_failures = 2;
   bool relax_strict_tools = false;
   bool affinity_routing = true;
+
+  [[nodiscard]] bool direct_splh_enabled() const noexcept {
+    return !direct_splh_sockets.empty() || !direct_splh_cmds.empty() || !direct_splh_fds.empty();
+  }
 };
 
 struct Metrics {
@@ -517,6 +540,9 @@ struct Metrics {
   uint64_t completed_requests = 0;
   uint64_t error_requests = 0;
   uint64_t fallback_py_requests = 0;
+  uint64_t direct_splh_requests = 0;
+  uint64_t direct_splh_tokens = 0;
+  uint64_t direct_splh_cancels = 0;
   uint64_t active_streams = 0;
   uint64_t peak_streams = 0;
   uint64_t sse_chunks_total = 0;
@@ -639,15 +665,548 @@ struct ParsedRequest {
   std::string body;
 };
 
+// ============================================================================
+// Minimal zero-dependency OpenAI request JSON parser & safe JSON string escaper
+// for Direct-SPLH Zero-Python mode
+// ============================================================================
+
+void append_json_escaped(std::string &out, std::string_view s) {
+  out.push_back('"');
+  for (unsigned char c : s) {
+    switch (c) {
+      case '"': out.append("\\\""); break;
+      case '\\': out.append("\\\\"); break;
+      case '\b': out.append("\\b"); break;
+      case '\f': out.append("\\f"); break;
+      case '\n': out.append("\\n"); break;
+      case '\r': out.append("\\r"); break;
+      case '\t': out.append("\\t"); break;
+      default:
+        if (c < 0x20) {
+          char hex[7];
+          std::snprintf(hex, sizeof(hex), "\\u%04x", static_cast<unsigned>(c));
+          out.append(hex, 6);
+        } else {
+          out.push_back(static_cast<char>(c));
+        }
+        break;
+    }
+  }
+  out.push_back('"');
+}
+
+void append_http_chunk(std::string &out, std::string_view chunk) {
+  if (chunk.empty()) return;
+  char hdr[32];
+  const int n = std::snprintf(hdr, sizeof(hdr), "%zx\r\n", chunk.size());
+  out.append(hdr, static_cast<size_t>(n));
+  out.append(chunk);
+  out.append("\r\n");
+}
+
+struct DirectOpenAiReq {
+  bool is_completions = false;
+  bool stream = false;
+  bool include_usage_in_stream = true;
+  bool needs_python_fallback = false;
+  std::string fallback_reason;
+  std::string model;
+  std::string prompt;  // for /v1/completions
+  std::vector<qwen4_bpe::ChatMessage> messages;
+  std::string reasoning_effort;
+  std::optional<bool> enable_thinking;
+  bool preserve_thinking = true;
+  std::optional<uint32_t> max_tokens;
+  std::optional<uint32_t> thinking_token_budget;
+  splh::SamplingParams sampling{};
+  bool has_temperature = false;
+  std::string cache_salt;
+  bool ignore_eos = false;
+};
+
+bool parse_json_double(qwen4_bpe::detail::JsonScanner &sc, double &out) {
+  sc.skip_ws();
+  const size_t start = sc.p;
+  if (sc.p < sc.s.size() && (sc.s[sc.p] == '-' || sc.s[sc.p] == '+')) ++sc.p;
+  bool saw_digit = false;
+  while (sc.p < sc.s.size() && sc.s[sc.p] >= '0' && sc.s[sc.p] <= '9') {
+    saw_digit = true;
+    ++sc.p;
+  }
+  if (sc.p < sc.s.size() && sc.s[sc.p] == '.') {
+    ++sc.p;
+    while (sc.p < sc.s.size() && sc.s[sc.p] >= '0' && sc.s[sc.p] <= '9') {
+      saw_digit = true;
+      ++sc.p;
+    }
+  }
+  if (!saw_digit) return false;
+  if (sc.p < sc.s.size() && (sc.s[sc.p] == 'e' || sc.s[sc.p] == 'E')) {
+    ++sc.p;
+    if (sc.p < sc.s.size() && (sc.s[sc.p] == '-' || sc.s[sc.p] == '+')) ++sc.p;
+    while (sc.p < sc.s.size() && sc.s[sc.p] >= '0' && sc.s[sc.p] <= '9') ++sc.p;
+  }
+  std::string tmp(sc.s.substr(start, sc.p - start));
+  char *endptr = nullptr;
+  out = std::strtod(tmp.c_str(), &endptr);
+  return endptr != tmp.c_str() && std::isfinite(out);
+}
+
+bool parse_json_null(qwen4_bpe::detail::JsonScanner &sc) {
+  sc.skip_ws();
+  if (sc.s.substr(sc.p, 4) == "null") {
+    sc.p += 4;
+    return true;
+  }
+  return false;
+}
+
+bool parse_message_content(qwen4_bpe::detail::JsonScanner &sc, std::string &out, bool &saw_media) {
+  sc.skip_ws();
+  if (sc.p >= sc.s.size()) return false;
+  if (parse_json_null(sc)) {
+    out.clear();
+    return true;
+  }
+  if (sc.s[sc.p] == '"') {
+    return sc.parse_string(out);
+  }
+  if (sc.s[sc.p] == '[') {
+    ++sc.p;
+    out.clear();
+    sc.skip_ws();
+    if (sc.p < sc.s.size() && sc.s[sc.p] == ']') {
+      ++sc.p;
+      return true;
+    }
+    bool first = true;
+    while (true) {
+      if (!first && !sc.consume(',')) return false;
+      first = false;
+      sc.skip_ws();
+      if (sc.p < sc.s.size() && sc.s[sc.p] == '"') {
+        std::string s;
+        if (!sc.parse_string(s)) return false;
+        out.append(s);
+      } else if (sc.p < sc.s.size() && sc.s[sc.p] == '{') {
+        ++sc.p;
+        std::string ptype, ptext, pk;
+        bool pf = true;
+        while (true) {
+          sc.skip_ws();
+          if (sc.p < sc.s.size() && sc.s[sc.p] == '}') {
+            ++sc.p;
+            break;
+          }
+          if (!pf && !sc.consume(',')) return false;
+          pf = false;
+          if (!sc.parse_string(pk) || !sc.consume(':')) return false;
+          if (pk == "type") {
+            if (!sc.parse_string(ptype)) return false;
+          } else if (pk == "text") {
+            if (!parse_json_null(sc) && !sc.parse_string(ptext)) return false;
+          } else {
+            if (pk == "image_url" || pk == "video_url" || pk == "audio_url" || pk == "input_audio") {
+              saw_media = true;
+            }
+            if (!sc.skip_value()) return false;
+          }
+        }
+        if (ptype == "image" || ptype == "image_url" || ptype == "video" || ptype == "video_url" ||
+            ptype == "audio" || ptype == "audio_url" || ptype == "input_audio") {
+          saw_media = true;
+        } else if (ptype.empty() || ptype == "text") {
+          out.append(ptext);
+        }
+      } else {
+        if (!sc.skip_value()) return false;
+      }
+      sc.skip_ws();
+      if (sc.p < sc.s.size() && sc.s[sc.p] == ']') {
+        ++sc.p;
+        return true;
+      }
+    }
+  }
+  return sc.skip_value();
+}
+
+bool parse_direct_openai_request(std::string_view body, bool is_completions, DirectOpenAiReq &req,
+                                 std::string &err_out) {
+  req = DirectOpenAiReq{};
+  req.is_completions = is_completions;
+  qwen4_bpe::detail::JsonScanner sc{body, 0};
+  if (!sc.consume('{')) {
+    err_out = "request body must be a JSON object";
+    return false;
+  }
+
+  std::string key;
+  bool first = true;
+  while (true) {
+    sc.skip_ws();
+    if (sc.p < sc.s.size() && sc.s[sc.p] == '}') {
+      ++sc.p;
+      break;
+    }
+    if (!first && !sc.consume(',')) {
+      err_out = "malformed JSON request object";
+      return false;
+    }
+    first = false;
+    if (!sc.parse_string(key) || !sc.consume(':')) {
+      err_out = "malformed JSON key";
+      return false;
+    }
+
+    if (key == "model") {
+      if (!parse_json_null(sc) && !sc.parse_string(req.model)) {
+        err_out = "invalid model field";
+        return false;
+      }
+    } else if (key == "stream") {
+      if (!parse_json_null(sc) && !sc.parse_bool(req.stream)) {
+        err_out = "invalid stream field";
+        return false;
+      }
+    } else if (key == "prompt") {
+      if (!parse_json_null(sc)) {
+        sc.skip_ws();
+        if (sc.p < sc.s.size() && sc.s[sc.p] == '"') {
+          if (!sc.parse_string(req.prompt)) {
+            err_out = "invalid prompt string";
+            return false;
+          }
+        } else {
+          req.needs_python_fallback = true;
+          req.fallback_reason = "non_string_prompt";
+          if (!sc.skip_value()) return false;
+        }
+      }
+    } else if (key == "messages") {
+      if (!sc.consume('[')) {
+        err_out = "messages must be an array";
+        return false;
+      }
+      sc.skip_ws();
+      if (sc.p < sc.s.size() && sc.s[sc.p] == ']') {
+        ++sc.p;
+        continue;
+      }
+      bool mf = true;
+      while (true) {
+        if (!mf && !sc.consume(',')) {
+          err_out = "malformed messages array";
+          return false;
+        }
+        mf = false;
+        if (!sc.consume('{')) {
+          err_out = "message must be an object";
+          return false;
+        }
+        qwen4_bpe::ChatMessage msg;
+        bool saw_media = false;
+        bool kf = true;
+        while (true) {
+          sc.skip_ws();
+          if (sc.p < sc.s.size() && sc.s[sc.p] == '}') {
+            ++sc.p;
+            break;
+          }
+          if (!kf && !sc.consume(',')) return false;
+          kf = false;
+          std::string mk;
+          if (!sc.parse_string(mk) || !sc.consume(':')) return false;
+          if (mk == "role") {
+            if (!sc.parse_string(msg.role)) return false;
+          } else if (mk == "content") {
+            if (!parse_message_content(sc, msg.content, saw_media)) return false;
+          } else if (mk == "reasoning_content" || mk == "reasoning") {
+            if (!parse_message_content(sc, msg.reasoning_content, saw_media)) return false;
+          } else if (mk == "tool_calls") {
+            req.needs_python_fallback = true;
+            req.fallback_reason = "tool_calls_history";
+            if (!sc.skip_value()) return false;
+          } else {
+            if (!sc.skip_value()) return false;
+          }
+        }
+        if (saw_media) {
+          req.needs_python_fallback = true;
+          req.fallback_reason = "multimodal_content";
+        }
+        req.messages.push_back(std::move(msg));
+        sc.skip_ws();
+        if (sc.p < sc.s.size() && sc.s[sc.p] == ']') {
+          ++sc.p;
+          break;
+        }
+      }
+    } else if (key == "tools" || key == "functions" || key == "response_format" || key == "grammar" ||
+               key == "guided_json" || key == "stop" || key == "logprobs") {
+      sc.skip_ws();
+      if (parse_json_null(sc)) continue;
+      if (key == "tools" && sc.p < sc.s.size() && sc.s[sc.p] == '[') {
+        size_t save = sc.p + 1;
+        while (save < sc.s.size() && (sc.s[save] == ' ' || sc.s[save] == '\t' || sc.s[save] == '\r' || sc.s[save] == '\n'))
+          ++save;
+        if (save < sc.s.size() && sc.s[save] == ']') {
+          sc.p = save + 1;
+          continue;  // empty tools: [] needs no fallback!
+        }
+      }
+      if (key == "logprobs") {
+        bool lp = false;
+        if (sc.parse_bool(lp)) {
+          if (lp) {
+            req.needs_python_fallback = true;
+            req.fallback_reason = "logprobs";
+          }
+          continue;
+        }
+      }
+      req.needs_python_fallback = true;
+      req.fallback_reason = key;
+      if (!sc.skip_value()) return false;
+    } else if (key == "n") {
+      uint64_t nv = 1;
+      if (!parse_json_null(sc) && sc.parse_uint64(nv)) {
+        if (nv > 1) {
+          req.needs_python_fallback = true;
+          req.fallback_reason = "n_gt_1";
+        }
+      } else {
+        if (!sc.skip_value()) return false;
+      }
+    } else if (key == "max_tokens" || key == "max_completion_tokens") {
+      uint64_t v = 0;
+      if (!parse_json_null(sc)) {
+        if (!sc.parse_uint64(v)) {
+          err_out = "invalid max_tokens";
+          return false;
+        }
+        req.max_tokens = static_cast<uint32_t>(std::min<uint64_t>(v, 1U << 20));
+      }
+    } else if (key == "thinking_token_budget" || key == "reasoning_budget_tokens") {
+      uint64_t v = 0;
+      if (!parse_json_null(sc)) {
+        if (!sc.parse_uint64(v)) {
+          err_out = "invalid thinking_token_budget";
+          return false;
+        }
+        req.thinking_token_budget = static_cast<uint32_t>(std::min<uint64_t>(v, 1U << 20));
+      }
+    } else if (key == "temperature") {
+      double d = 0.0;
+      if (!parse_json_null(sc)) {
+        if (!parse_json_double(sc, d) || d < 0.0) {
+          err_out = "invalid temperature";
+          return false;
+        }
+        req.sampling.temperature = static_cast<float>(d);
+        req.has_temperature = true;
+      }
+    } else if (key == "top_p") {
+      double d = 1.0;
+      if (!parse_json_null(sc)) {
+        if (!parse_json_double(sc, d) || d <= 0.0 || d > 1.0) {
+          err_out = "invalid top_p";
+          return false;
+        }
+        req.sampling.top_p = static_cast<float>(d);
+      }
+    } else if (key == "top_k") {
+      uint64_t v = 0;
+      if (!parse_json_null(sc)) {
+        if (!sc.parse_uint64(v)) {
+          err_out = "invalid top_k";
+          return false;
+        }
+        req.sampling.top_k = static_cast<uint32_t>(std::min<uint64_t>(v, 0xFFFFFFFFULL));
+      }
+    } else if (key == "min_p") {
+      double d = 0.0;
+      if (!parse_json_null(sc)) {
+        if (!parse_json_double(sc, d) || d < 0.0 || d > 1.0) {
+          err_out = "invalid min_p";
+          return false;
+        }
+        req.sampling.min_p = static_cast<float>(d);
+      }
+    } else if (key == "presence_penalty") {
+      double d = 0.0;
+      if (!parse_json_null(sc)) {
+        if (!parse_json_double(sc, d) || std::fabs(d) > 2.0) {
+          err_out = "invalid presence_penalty";
+          return false;
+        }
+        req.sampling.presence_penalty = static_cast<float>(d);
+      }
+    } else if (key == "frequency_penalty") {
+      double d = 0.0;
+      if (!parse_json_null(sc)) {
+        if (!parse_json_double(sc, d) || std::fabs(d) > 2.0) {
+          err_out = "invalid frequency_penalty";
+          return false;
+        }
+        req.sampling.frequency_penalty = static_cast<float>(d);
+      }
+    } else if (key == "repetition_penalty") {
+      double d = 1.0;
+      if (!parse_json_null(sc)) {
+        if (!parse_json_double(sc, d) || d <= 0.0) {
+          err_out = "invalid repetition_penalty";
+          return false;
+        }
+        req.sampling.repetition_penalty = static_cast<float>(d);
+      }
+    } else if (key == "seed") {
+      uint64_t v = 0;
+      if (!parse_json_null(sc)) {
+        if (!sc.parse_uint64(v)) {
+          err_out = "invalid seed";
+          return false;
+        }
+        req.sampling.seed = v;
+      }
+    } else if (key == "reasoning_effort") {
+      if (!parse_json_null(sc) && !sc.parse_string(req.reasoning_effort)) {
+        err_out = "invalid reasoning_effort";
+        return false;
+      }
+    } else if (key == "enable_thinking") {
+      bool b = true;
+      if (!parse_json_null(sc)) {
+        if (!sc.parse_bool(b)) return false;
+        req.enable_thinking = b;
+      }
+    } else if (key == "ignore_eos") {
+      bool b = false;
+      if (!parse_json_null(sc)) {
+        if (!sc.parse_bool(b)) return false;
+        req.ignore_eos = b;
+      }
+    } else if (key == "cache_salt") {
+      if (!parse_json_null(sc) && !sc.parse_string(req.cache_salt)) return false;
+    } else if (key == "chat_template_kwargs") {
+      if (!parse_json_null(sc)) {
+        if (!sc.consume('{')) return false;
+        std::string ck;
+        bool cf = true;
+        while (true) {
+          sc.skip_ws();
+          if (sc.p < sc.s.size() && sc.s[sc.p] == '}') {
+            ++sc.p;
+            break;
+          }
+          if (!cf && !sc.consume(',')) return false;
+          cf = false;
+          if (!sc.parse_string(ck) || !sc.consume(':')) return false;
+          if (ck == "enable_thinking") {
+            bool b = true;
+            if (!parse_json_null(sc)) {
+              if (!sc.parse_bool(b)) return false;
+              req.enable_thinking = b;
+            }
+          } else if (ck == "reasoning_effort") {
+            if (!parse_json_null(sc) && !sc.parse_string(req.reasoning_effort)) return false;
+          } else if (ck == "preserve_thinking") {
+            if (!parse_json_null(sc) && !sc.parse_bool(req.preserve_thinking)) return false;
+          } else {
+            if (!sc.skip_value()) return false;
+          }
+        }
+      }
+    } else if (key == "stream_options") {
+      if (!parse_json_null(sc)) {
+        if (!sc.consume('{')) return false;
+        std::string sk;
+        bool sf = true;
+        while (true) {
+          sc.skip_ws();
+          if (sc.p < sc.s.size() && sc.s[sc.p] == '}') {
+            ++sc.p;
+            break;
+          }
+          if (!sf && !sc.consume(',')) return false;
+          sf = false;
+          if (!sc.parse_string(sk) || !sc.consume(':')) return false;
+          if (sk == "include_usage") {
+            if (!parse_json_null(sc) && !sc.parse_bool(req.include_usage_in_stream)) return false;
+          } else {
+            if (!sc.skip_value()) return false;
+          }
+        }
+      }
+    } else {
+      if (!sc.skip_value()) {
+        err_out = "malformed JSON field: " + key;
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
 struct Conn;
 
-enum class FdRole : uint8_t { Listener = 0, Client = 1, Upstream = 2 };
+enum class FdRole : uint8_t { Listener = 0, Client = 1, Upstream = 2, SplhRx = 3, SplhTx = 4 };
 
 struct FdTag {
   FdRole role = FdRole::Client;
   int fd = -1;
   Conn *conn = nullptr;
+  int splh_idx = -1;
 };
+
+struct SplhBackend {
+  int idx = 0;
+  std::string label;
+  int rx_fd = -1;
+  int tx_fd = -1;
+  pid_t child_pid = -1;
+  FdTag rx_tag{FdRole::SplhRx, -1, nullptr, 0};
+  FdTag tx_tag{FdRole::SplhTx, -1, nullptr, 0};
+  bool ev_read = false;
+  bool ev_write = false;
+  bool ready = false;
+  uint32_t max_concurrent = 0;
+  uint32_t max_context = 0;
+  uint64_t requests_total = 0;
+  uint64_t tokens_total = 0;
+  uint64_t cancels_total = 0;
+  uint64_t errors_total = 0;
+  splh::StreamFrameDecoder decoder{splh::DecodeRole::EngineEvents};
+  std::vector<uint8_t> rx_buf;
+  std::string tx_buf;
+  size_t tx_off = 0;
+  std::unordered_map<uint64_t, Conn *> inflight;
+};
+
+uint64_t hash_prompt_prefix(std::span<const uint32_t> tokens, std::string_view cache_salt) noexcept {
+  uint64_t h = 14695981039346656037ULL;
+  if (!cache_salt.empty()) {
+    for (unsigned char c : cache_salt) {
+      h ^= c;
+      h *= 1099511628211ULL;
+    }
+    h ^= 0xFFULL;
+    h *= 1099511628211ULL;
+  }
+  const size_t n = std::min<size_t>(tokens.size(), 512);
+  for (size_t i = 0; i < n; ++i) {
+    uint32_t t = tokens[i];
+    h ^= (t & 0xFFU);
+    h *= 1099511628211ULL;
+    h ^= ((t >> 8) & 0xFFU);
+    h *= 1099511628211ULL;
+    h ^= ((t >> 16) & 0xFFU);
+    h *= 1099511628211ULL;
+    h ^= ((t >> 24) & 0xFFU);
+    h *= 1099511628211ULL;
+  }
+  return h;
+}
 
 struct Conn {
   enum class Phase {
@@ -656,6 +1215,7 @@ struct Conn {
     UpstreamConnect,
     UpstreamSend,
     UpstreamReadResp,
+    SplhStreaming,
     WriteLocalResp,
     Closing
   };
@@ -668,6 +1228,24 @@ struct Conn {
   int backend_idx = -1;
   bool force_fallback = false;
   int retries = 0;
+
+  // Direct Zero-Python SPLH request state
+  int splh_backend_idx = -1;
+  uint64_t splh_req_id = 0;
+  bool splh_stream = false;
+  bool splh_is_completions = false;
+  bool splh_headers_sent = false;
+  bool splh_sent_role = false;
+  bool splh_done = false;
+  bool splh_include_usage = true;
+  uint32_t splh_cached_tokens = 0;
+  int64_t splh_created_ts = 0;
+  std::string splh_id_str;
+  std::string splh_model;
+  std::string splh_acc_reasoning;
+  std::string splh_acc_content;
+  qwen4_bpe::ThinkStreamSplitter splh_think_splitter;
+  qwen4_bpe::Utf8StreamDecoder splh_raw_dec;
 
   Phase phase = Phase::ReadReqHeader;
   SteadyClock::time_point req_start{};
@@ -711,8 +1289,9 @@ public:
 
   bool init() {
     raise_fd_limit();
-    if (cfg_.backend_urls.empty()) {
-      std::cerr << "error: at least one backend URL is required (--backends)\n";
+    conns_.reserve(2048);
+    if (cfg_.backend_urls.empty() && !cfg_.direct_splh_enabled()) {
+      std::cerr << "error: at least one backend URL (--backends) or direct SPLH transport (--direct-splh-socket/--direct-splh-fd/--direct-splh-cmd) is required\n";
       return false;
     }
     for (const std::string &u : cfg_.backend_urls) {
@@ -738,6 +1317,10 @@ public:
       return false;
     }
 
+    if (cfg_.direct_splh_enabled()) {
+      if (!init_direct_splh()) return false;
+    }
+
     listen_fd_ = create_listener(cfg_.bind_host, cfg_.bind_port);
     if (listen_fd_ < 0) return false;
 
@@ -752,11 +1335,14 @@ public:
   }
 
   void run() {
-    std::vector<struct kevent> events(512);
+    std::vector<struct kevent> events(2048);
     auto last_sweep = SteadyClock::now();
 
     std::cout << "qwen4_m5_gateway listening on http://" << cfg_.bind_host << ":" << cfg_.bind_port << " -> "
-              << backends_.size() << " backend(s)"
+              << backends_.size() << " HTTP backend(s)"
+              << (cfg_.direct_splh_enabled()
+                      ? (" [direct-SPLH=" + std::to_string(splh_backends_.size()) + "]")
+                      : "")
               << (fallback_py_ ? (" [fallback-py=" + fallback_py_->url + "]") : "")
               << (cfg_.sim_compact ? " [sim-compact=ON]" : "")
               << (cfg_.relax_strict_tools ? " [relax-strict-tools=ON]" : "") << std::endl;
@@ -774,6 +1360,14 @@ public:
         if (!tag) continue;
         if (tag->role == FdRole::Listener) {
           accept_all();
+        } else if (tag->role == FdRole::SplhRx) {
+          if (tag->splh_idx >= 0 && static_cast<size_t>(tag->splh_idx) < splh_backends_.size()) {
+            on_splh_readable(*splh_backends_[static_cast<size_t>(tag->splh_idx)]);
+          }
+        } else if (tag->role == FdRole::SplhTx) {
+          if (tag->splh_idx >= 0 && static_cast<size_t>(tag->splh_idx) < splh_backends_.size()) {
+            flush_splh_tx(*splh_backends_[static_cast<size_t>(tag->splh_idx)]);
+          }
         } else if (tag->role == FdRole::Client) {
           Conn *c = tag->conn;
           if (!c || c->phase == Conn::Phase::Closing) continue;
@@ -794,6 +1388,7 @@ public:
           if (c->phase == Conn::Phase::Closing) destroy_conn(c);
         }
       }
+      if (!deferred_delete_.empty()) deferred_delete_.clear();
 
       auto now = SteadyClock::now();
       if (!retry_queue_.empty()) {
@@ -810,6 +1405,8 @@ public:
     all.reserve(conns_.size());
     for (auto &kv : conns_) all.push_back(kv.second.get());
     for (Conn *c : all) destroy_conn(c);
+    deferred_delete_.clear();
+    shutdown_direct_splh();
     for (auto &b : backends_) {
       while (!b.pool.empty()) {
         close(b.pool.front().fd);
@@ -829,12 +1426,23 @@ public:
 private:
   void raise_fd_limit() {
     struct rlimit rl{};
-    if (getrlimit(RLIMIT_NOFILE, &rl) == 0) {
-      rlim_t target = 16384;
+    if (getrlimit(RLIMIT_NOFILE, &rl) != 0) return;
+    fd_limit_ = static_cast<uint64_t>(rl.rlim_cur);
+    // macOS returns RLIM_INFINITY for rlim_max yet returns EINVAL if rlim_cur exceeds kern.maxfilesperproc / OPEN_MAX;
+    // step down cleanly so 640+ simultaneous client+upstream streams (1280+ fds) always succeed.
+    constexpr rlim_t kTargets[] = {32768, 16384, 10240, 8192, 4096};
+    for (rlim_t want : kTargets) {
+      rlim_t target = want;
       if (rl.rlim_max != RLIM_INFINITY && rl.rlim_max < target) target = rl.rlim_max;
-      if (rl.rlim_cur < target) {
-        rl.rlim_cur = target;
-        setrlimit(RLIMIT_NOFILE, &rl);
+      if (rl.rlim_cur >= target) {
+        fd_limit_ = static_cast<uint64_t>(rl.rlim_cur);
+        return;
+      }
+      struct rlimit attempt = rl;
+      attempt.rlim_cur = target;
+      if (setrlimit(RLIMIT_NOFILE, &attempt) == 0) {
+        fd_limit_ = static_cast<uint64_t>(target);
+        return;
       }
     }
   }
@@ -932,11 +1540,24 @@ private:
   }
 
   void reset_for_next_request(Conn *c) {
+    cancel_splh_for_conn(c);
     release_upstream(c, c->resp_keep_alive && c->upstream_done);
     c->phase = Conn::Phase::ReadReqHeader;
     c->force_fallback = false;
     c->ttfb_recorded = false;
     c->retries = 0;
+    c->splh_backend_idx = -1;
+    c->splh_req_id = 0;
+    c->splh_stream = false;
+    c->splh_is_completions = false;
+    c->splh_headers_sent = false;
+    c->splh_sent_role = false;
+    c->splh_done = false;
+    c->splh_include_usage = true;
+    c->splh_cached_tokens = 0;
+    c->splh_acc_reasoning.clear();
+    c->splh_acc_content.clear();
+    c->splh_raw_dec.reset();
     c->req = ParsedRequest{};
     c->req_chunker = ChunkDecoder{};
     c->upstream_out.clear();
@@ -1001,6 +1622,9 @@ private:
   }
 
   void destroy_conn(Conn *c) {
+    if (!c) return;
+    c->phase = Conn::Phase::Closing;
+    cancel_splh_for_conn(c);
     release_upstream(c, false);
     if (c->client_fd >= 0) {
       set_kevent(c->client_fd, EVFILT_READ, false, c->client_ev_read, &c->client_tag);
@@ -1008,7 +1632,11 @@ private:
       int fd = c->client_fd;
       c->client_fd = -1;
       close(fd);
-      conns_.erase(fd);
+      auto it = conns_.find(fd);
+      if (it != conns_.end()) {
+        deferred_delete_.push_back(std::move(it->second));
+        conns_.erase(it);
+      }
     }
   }
 
@@ -1180,8 +1808,13 @@ private:
         if (b.healthy || now >= b.unhealthy_until) ++healthy_cnt;
       }
       std::ostringstream oss;
+      const size_t ready_splh = ready_splh_count();
       oss << "{\"status\":\"ok\",\"engine\":\"qwen4_m5_gateway_cpp\",\"backends\":" << backends_.size()
           << ",\"healthy_backends\":" << healthy_cnt
+          << ",\"direct_splh_enabled\":" << (cfg_.direct_splh_enabled() ? "true" : "false")
+          << ",\"direct_splh_backends\":" << splh_backends_.size()
+          << ",\"direct_splh_ready_backends\":" << ready_splh
+          << ",\"direct_splh_ready\":" << (ready_splh > 0 ? "true" : "false")
           << ",\"fallback_py_enabled\":" << (fallback_py_ ? "true" : "false")
           << ",\"active_streams\":" << metrics_.active_streams << "}";
       send_local_json(c, 200, "OK", oss.str());
@@ -1189,6 +1822,14 @@ private:
     }
     if (c->req.method == "GET" && (path == "/metrics" || path == "/status")) {
       send_local_json(c, 200, "OK", build_metrics_json());
+      return;
+    }
+    if (c->req.method == "GET" && (path == "/v1/models" || path == "/models") &&
+        cfg_.direct_splh_enabled() && backends_.empty()) {
+      std::string out = "{\"object\":\"list\",\"data\":[{\"id\":";
+      append_json_escaped(out, cfg_.model_id);
+      out.append(",\"object\":\"model\",\"owned_by\":\"direct_splh\"}]}");
+      send_local_json(c, 200, "OK", out);
       return;
     }
 
@@ -1203,9 +1844,26 @@ private:
       return;
     }
 
+    // Direct Zero-Python SPLH Engine Mode for standard text /v1/chat/completions & /v1/completions!
+    const bool is_chat_ep = (path == "/v1/chat/completions" || path == "/chat/completions");
+    const bool is_comp_ep = (path == "/v1/completions" || path == "/completions");
+    if (cfg_.direct_splh_enabled() && c->req.method == "POST" && (is_chat_ep || is_comp_ep)) {
+      if (cfg_.sim_compact && is_chat_ep && !c->req.body.empty()) {
+        auto cr = apply_sim_epoch_compaction(c->req.body, cfg_.sim_threshold_bytes, cfg_.sim_keep_tail_turns,
+                                             cfg_.sim_epoch_stride, cfg_.sim_max_tool_chars,
+                                             cfg_.sim_max_failure_tool_chars, cfg_.sim_preserve_failures);
+        if (cr.compacted) {
+          ++metrics_.sim_compactions;
+          metrics_.sim_bytes_saved += cr.bytes_saved;
+          c->req.content_length = c->req.body.size();
+        }
+      }
+      dispatch_direct_splh(c, is_comp_ep);
+      return;
+    }
+
     // Optional agentic intelligence hooks (OFF by default — zero modification unless enabled)
-    if (c->req.method == "POST" && !c->req.body.empty() &&
-        (path == "/v1/chat/completions" || path == "/chat/completions")) {
+    if (c->req.method == "POST" && !c->req.body.empty() && is_chat_ep) {
       if (cfg_.relax_strict_tools) {
         if (relax_strict_tools_in_place(c->req.body)) {
           ++metrics_.strict_tools_relaxed;
@@ -1427,7 +2085,7 @@ private:
       return;
     }
     // Single-backend or fallback transient SYN-backlog overflow: short exponential backoff retry
-    if ((c->force_fallback || backends_.size() == 1) && !was_pooled && c->retries < 6) {
+    if ((c->force_fallback || backends_.size() == 1) && !was_pooled && c->retries < 12) {
       int backoff_ms = 5 << std::min(c->retries, 3);  // 5, 10, 20, 40, 40, 40 ms
       ++c->retries;
       ++metrics_.upstream_retries;
@@ -1654,10 +2312,718 @@ private:
       else c->phase = Conn::Phase::Closing;
       return;
     }
+    if (c->phase == Conn::Phase::SplhStreaming) {
+      if (c->splh_done) {
+        if (c->req.keep_alive) reset_for_next_request(c);
+        else c->phase = Conn::Phase::Closing;
+      }
+      return;
+    }
     if (c->upstream_done) {
       ++metrics_.completed_requests;
       if (c->req.keep_alive) reset_for_next_request(c);
       else c->phase = Conn::Phase::Closing;
+    }
+  }
+
+  // ==========================================================================
+  // Direct Zero-Python SPLH Engine Mode (Multi-Instance DP=N AF_UNIX / fd / cmd)
+  // ==========================================================================
+  size_t ready_splh_count() const noexcept {
+    size_t cnt = 0;
+    for (const auto &sb : splh_backends_) {
+      if (sb && sb->tx_fd >= 0 && sb->ready) ++cnt;
+    }
+    return cnt;
+  }
+
+  size_t total_splh_inflight() const noexcept {
+    size_t cnt = 0;
+    for (const auto &sb : splh_backends_) {
+      if (sb) cnt += sb->inflight.size();
+    }
+    return cnt;
+  }
+
+  bool add_splh_unix_backend(const std::string &sock_path) {
+    if (sock_path.size() >= sizeof(sockaddr_un::sun_path)) {
+      std::cerr << "error: --direct-splh-socket path too long: " << sock_path << "\n";
+      return false;
+    }
+    int sfd = ::socket(AF_UNIX, SOCK_STREAM, 0);
+    if (sfd < 0) {
+      std::perror("socket(AF_UNIX)");
+      return false;
+    }
+    sockaddr_un addr{};
+    addr.sun_family = AF_UNIX;
+    std::memcpy(addr.sun_path, sock_path.data(), sock_path.size());
+    addr.sun_path[sock_path.size()] = '\0';
+    if (::connect(sfd, reinterpret_cast<const sockaddr *>(&addr), sizeof(addr)) < 0) {
+      std::perror("connect(AF_UNIX direct-splh-socket)");
+      ::close(sfd);
+      return false;
+    }
+    int buf = 524288;
+    setsockopt(sfd, SOL_SOCKET, SO_RCVBUF, &buf, sizeof(buf));
+    setsockopt(sfd, SOL_SOCKET, SO_SNDBUF, &buf, sizeof(buf));
+    set_nonblocking(sfd);
+
+    auto sb = std::make_unique<SplhBackend>();
+    sb->idx = static_cast<int>(splh_backends_.size());
+    sb->label = "unix#" + std::to_string(sb->idx);
+    sb->rx_fd = sfd;
+    sb->tx_fd = sfd;
+    register_splh_backend(std::move(sb));
+    return true;
+  }
+
+  bool add_splh_fd_backend(int fd) {
+    if (fd < 0) return false;
+    set_nonblocking(fd);
+    auto sb = std::make_unique<SplhBackend>();
+    sb->idx = static_cast<int>(splh_backends_.size());
+    sb->label = "fd:" + std::to_string(fd);
+    sb->rx_fd = fd;
+    sb->tx_fd = fd;
+    register_splh_backend(std::move(sb));
+    return true;
+  }
+
+  bool add_splh_cmd_backend(const std::string &cmd) {
+    int to_child[2]{-1, -1};
+    int from_child[2]{-1, -1};
+    if (::pipe(to_child) != 0 || ::pipe(from_child) != 0) {
+      std::perror("pipe");
+      return false;
+    }
+    pid_t pid = ::fork();
+    if (pid < 0) {
+      std::perror("fork");
+      ::close(to_child[0]); ::close(to_child[1]);
+      ::close(from_child[0]); ::close(from_child[1]);
+      return false;
+    }
+    if (pid == 0) {
+      ::dup2(to_child[0], STDIN_FILENO);
+      ::dup2(from_child[1], STDOUT_FILENO);
+      ::close(to_child[0]); ::close(to_child[1]);
+      ::close(from_child[0]); ::close(from_child[1]);
+      ::execl("/bin/sh", "sh", "-c", cmd.c_str(), static_cast<char *>(nullptr));
+      _exit(127);
+    }
+    ::close(to_child[0]);
+    ::close(from_child[1]);
+    set_nonblocking(to_child[1]);
+    set_nonblocking(from_child[0]);
+
+    auto sb = std::make_unique<SplhBackend>();
+    sb->idx = static_cast<int>(splh_backends_.size());
+    sb->label = "cmd#" + std::to_string(sb->idx);
+    sb->child_pid = pid;
+    sb->tx_fd = to_child[1];
+    sb->rx_fd = from_child[0];
+    register_splh_backend(std::move(sb));
+    return true;
+  }
+
+  void register_splh_backend(std::unique_ptr<SplhBackend> sb) {
+    sb->rx_buf.resize(262144);
+    sb->tx_buf.reserve(65536);
+    sb->inflight.reserve(1024);
+    sb->rx_tag = FdTag{FdRole::SplhRx, sb->rx_fd, nullptr, sb->idx};
+    sb->tx_tag = FdTag{FdRole::SplhTx, sb->tx_fd, nullptr, sb->idx};
+    SplhBackend *raw = sb.get();
+    splh_backends_.push_back(std::move(sb));
+    set_kevent(raw->rx_fd, EVFILT_READ, true, raw->ev_read, &raw->rx_tag);
+  }
+
+  bool init_direct_splh() {
+    if (cfg_.tokenizer_path.empty()) {
+      std::cerr << "error: --tokenizer PATH (tokenizer.json) is required for direct SPLH mode\n";
+      return false;
+    }
+    std::string tok_err;
+    if (!tokenizer_.load_from_file(cfg_.tokenizer_path, &tok_err)) {
+      std::cerr << "error: failed to load tokenizer: " << tok_err << "\n";
+      return false;
+    }
+    splh_tmp_tx_.reserve(16384);
+    for (const std::string &sp : cfg_.direct_splh_sockets) {
+      if (!add_splh_unix_backend(sp)) return false;
+    }
+    for (int fd : cfg_.direct_splh_fds) {
+      if (!add_splh_fd_backend(fd)) return false;
+    }
+    for (const std::string &cmd : cfg_.direct_splh_cmds) {
+      if (!add_splh_cmd_backend(cmd)) return false;
+    }
+    return !splh_backends_.empty();
+  }
+
+  void shutdown_direct_splh() {
+    for (auto &sb : splh_backends_) {
+      if (!sb) continue;
+      if (sb->rx_fd >= 0) {
+        set_kevent(sb->rx_fd, EVFILT_READ, false, sb->ev_read, &sb->rx_tag);
+      }
+      if (sb->tx_fd >= 0) {
+        set_kevent(sb->tx_fd, EVFILT_WRITE, false, sb->ev_write, &sb->tx_tag);
+      }
+      if (sb->tx_fd >= 0 && sb->tx_fd != sb->rx_fd) ::close(sb->tx_fd);
+      if (sb->rx_fd >= 0) ::close(sb->rx_fd);
+      sb->rx_fd = -1;
+      sb->tx_fd = -1;
+      sb->ready = false;
+      if (sb->child_pid > 0) {
+        ::kill(sb->child_pid, SIGTERM);
+        int st = 0;
+        ::waitpid(sb->child_pid, &st, WNOHANG);
+        sb->child_pid = -1;
+      }
+    }
+  }
+
+  void queue_splh_frame(SplhBackend &sb, std::span<const uint8_t> bytes) {
+    if (sb.tx_fd < 0 || bytes.empty()) return;
+    sb.tx_buf.append(reinterpret_cast<const char *>(bytes.data()), bytes.size());
+    flush_splh_tx(sb);
+  }
+
+  void flush_splh_tx(SplhBackend &sb) {
+    if (sb.tx_fd < 0) return;
+    while (sb.tx_off < sb.tx_buf.size()) {
+      const ssize_t n = ::write(sb.tx_fd, sb.tx_buf.data() + sb.tx_off, sb.tx_buf.size() - sb.tx_off);
+      if (n > 0) {
+        sb.tx_off += static_cast<size_t>(n);
+      } else if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
+        if (sb.tx_off >= 65536 && sb.tx_off * 2 >= sb.tx_buf.size()) {
+          sb.tx_buf.erase(0, sb.tx_off);
+          sb.tx_off = 0;
+        }
+        set_kevent(sb.tx_fd, EVFILT_WRITE, true, sb.ev_write, &sb.tx_tag);
+        return;
+      } else if (n < 0 && errno == EINTR) {
+        continue;
+      } else {
+        sb.ready = false;
+        set_kevent(sb.tx_fd, EVFILT_WRITE, false, sb.ev_write, &sb.tx_tag);
+        return;
+      }
+    }
+    sb.tx_buf.clear();
+    sb.tx_off = 0;
+    set_kevent(sb.tx_fd, EVFILT_WRITE, false, sb.ev_write, &sb.tx_tag);
+  }
+
+  // Prefix-hash affinity (first 512 prompt tokens + optional cache_salt) with least-inflight spillover:
+  // Keeps KV cache hot on repeated prefixes while spreading bursts evenly (e.g. 320/320 across DP=2)!
+  int pick_splh_backend(uint64_t prefix_hash) const noexcept {
+    if (splh_backends_.empty()) return -1;
+    const bool any_ready = ready_splh_count() > 0;
+    auto eligible = [any_ready](const SplhBackend &sb) noexcept -> bool {
+      return sb.tx_fd >= 0 && (!any_ready || sb.ready);
+    };
+
+    size_t min_inflight = std::numeric_limits<size_t>::max();
+    uint64_t best_reqs = std::numeric_limits<uint64_t>::max();
+    int best_idx = -1;
+    for (size_t i = 0; i < splh_backends_.size(); ++i) {
+      const SplhBackend &sb = *splh_backends_[i];
+      if (!eligible(sb)) continue;
+      const size_t inf = sb.inflight.size();
+      if (inf < min_inflight || (inf == min_inflight && sb.requests_total < best_reqs)) {
+        min_inflight = inf;
+        best_reqs = sb.requests_total;
+        best_idx = static_cast<int>(i);
+      }
+    }
+    if (best_idx < 0) return -1;
+
+    if (cfg_.affinity_routing && splh_backends_.size() > 1) {
+      const size_t pref = static_cast<size_t>(prefix_hash % splh_backends_.size());
+      const SplhBackend &psb = *splh_backends_[pref];
+      if (eligible(psb) && psb.inflight.size() <= min_inflight + 2) {
+        return static_cast<int>(pref);
+      }
+    }
+    return best_idx;
+  }
+
+  void cancel_splh_for_conn(Conn *c) {
+    if (!c || c->splh_req_id == 0) return;
+    const uint64_t rid = c->splh_req_id;
+    const int bidx = c->splh_backend_idx;
+    c->splh_req_id = 0;
+    c->splh_backend_idx = -1;
+    if (bidx < 0 || static_cast<size_t>(bidx) >= splh_backends_.size()) return;
+    SplhBackend &sb = *splh_backends_[static_cast<size_t>(bidx)];
+    auto it = sb.inflight.find(rid);
+    if (it != sb.inflight.end()) {
+      sb.inflight.erase(it);
+      if (metrics_.active_streams > 0) --metrics_.active_streams;
+      if (!c->splh_done && sb.tx_fd >= 0) {
+        if (splh::encode_cancel_into(splh_tmp_tx_, rid) == splh::StatusCode::Ok) {
+          queue_splh_frame(sb, splh_tmp_tx_);
+          ++sb.cancels_total;
+          ++metrics_.direct_splh_cancels;
+        }
+      }
+    }
+  }
+
+  void dispatch_direct_splh(Conn *c, bool is_completions) {
+    DirectOpenAiReq oai;
+    std::string perr;
+    if (!parse_direct_openai_request(c->req.body, is_completions, oai, perr)) {
+      ++metrics_.error_requests;
+      std::string err_json = "{\"error\":{\"message\":";
+      append_json_escaped(err_json, perr);
+      err_json.append(",\"type\":\"invalid_request_error\"}}");
+      send_local_json(c, 400, "Bad Request", err_json, false);
+      return;
+    }
+
+    if (oai.needs_python_fallback) {
+      if (fallback_py_) {
+        c->force_fallback = true;
+        ++metrics_.fallback_py_requests;
+        start_upstream(c);
+        return;
+      }
+      if (!backends_.empty()) {
+        start_upstream(c);
+        return;
+      }
+      ++metrics_.error_requests;
+      std::string err_json = "{\"error\":{\"message\":\"feature requires --fallback-py-url: ";
+      err_json.append(oai.fallback_reason);
+      err_json.append("\",\"type\":\"not_implemented\"}}");
+      send_local_json(c, 501, "Not Implemented", err_json, false);
+      return;
+    }
+
+    std::vector<uint32_t> prompt_tokens;
+    prompt_tokens.reserve(512);
+    uint32_t gen_prompt_tokens = 0;
+    uint32_t head_tokens = 0;
+    const std::string eff = qwen4_bpe::Qwen4Tokenizer::normalize_effort(
+        oai.reasoning_effort.empty() ? std::string_view(cfg_.default_effort) : std::string_view(oai.reasoning_effort),
+        oai.enable_thinking);
+
+    if (is_completions) {
+      tokenizer_.encode(oai.prompt, prompt_tokens, /*parse_added_tokens=*/true);
+    } else {
+      if (oai.messages.empty()) {
+        ++metrics_.error_requests;
+        send_local_json(c, 400, "Bad Request",
+                        "{\"error\":{\"message\":\"messages must be non-empty\",\"type\":\"invalid_request_error\"}}",
+                        false);
+        return;
+      }
+      tokenizer_.encode_chat(oai.messages, eff, prompt_tokens, &gen_prompt_tokens, &head_tokens,
+                             /*add_generation_prompt=*/true, oai.preserve_thinking);
+    }
+    if (prompt_tokens.empty()) {
+      prompt_tokens.push_back(tokenizer_.im_start_id());
+    }
+
+    const uint64_t prefix_hash = hash_prompt_prefix(prompt_tokens, oai.cache_salt);
+    const int sb_idx = pick_splh_backend(prefix_hash);
+    if (sb_idx < 0) {
+      ++metrics_.error_requests;
+      send_local_json(c, 503, "Service Unavailable",
+                      "{\"error\":{\"message\":\"no direct SPLH backend connected\",\"type\":\"server_error\"}}",
+                      true);
+      return;
+    }
+    SplhBackend &sb = *splh_backends_[static_cast<size_t>(sb_idx)];
+
+    const uint64_t req_id = next_splh_req_id_++;
+    const auto now_sys = std::chrono::system_clock::now();
+    const uint64_t now_us = static_cast<uint64_t>(
+        std::chrono::duration_cast<std::chrono::microseconds>(now_sys.time_since_epoch()).count());
+    const uint64_t rem_us = cfg_.request_timeout_ms * 1000ULL;
+
+    const uint32_t max_out = oai.max_tokens.value_or(cfg_.default_max_tokens);
+    splh::RequestView rv{};
+    rv.request_id = req_id;
+    rv.priority = splh::RequestPriority::Normal;
+    rv.constraint = splh::ConstraintMode::None;
+    rv.absolute_deadline_unix_micros = now_us + rem_us;
+    rv.remaining_deadline_micros = rem_us;
+    rv.logical_max_output_tokens = std::max<uint32_t>(1U, max_out);
+    rv.prompt_tokens = prompt_tokens;
+    rv.sampling = oai.sampling;
+    rv.generation_prompt_tokens = gen_prompt_tokens;
+    rv.head_tokens = head_tokens;
+    rv.flags = oai.ignore_eos ? splh::RequestIgnoreEndOfSequence : splh::RequestFlagNone;
+    if (!oai.cache_salt.empty()) {
+      rv.cache_salt_lo = fnv1a64(oai.cache_salt);
+      rv.cache_salt_hi = fnv1a64(std::string("salt:") + oai.cache_salt);
+    }
+
+    const std::array<uint32_t, 1> think_end_arr{tokenizer_.think_end_id()};
+    if (!is_completions && eff != "off" && oai.thinking_token_budget.has_value() &&
+        *oai.thinking_token_budget < rv.logical_max_output_tokens) {
+      rv.thinking_budget = splh::ThinkingBudgetView{
+          *oai.thinking_token_budget,
+          std::span<const uint32_t>(think_end_arr),
+          tokenizer_.think_end_id(),
+      };
+    }
+
+    const splh::StatusCode enc_st = splh::encode_request_into(splh_tmp_tx_, rv);
+    if (enc_st != splh::StatusCode::Ok) {
+      ++metrics_.error_requests;
+      send_local_json(c, 400, "Bad Request",
+                      "{\"error\":{\"message\":\"failed to encode SPLH request\",\"type\":\"invalid_request_error\"}}",
+                      false);
+      return;
+    }
+
+    c->splh_backend_idx = sb_idx;
+    c->splh_req_id = req_id;
+    c->splh_stream = oai.stream;
+    c->splh_is_completions = is_completions;
+    c->splh_headers_sent = false;
+    c->splh_sent_role = false;
+    c->splh_done = false;
+    c->splh_include_usage = oai.include_usage_in_stream;
+    c->splh_cached_tokens = 0;
+    c->splh_created_ts = static_cast<int64_t>(now_us / 1'000'000ULL);
+    c->splh_id_str = (is_completions ? "cmpl-splh-" : "chatcmpl-splh-") + std::to_string(req_id);
+    c->splh_model = oai.model.empty() ? cfg_.model_id : oai.model;
+    c->splh_acc_reasoning.clear();
+    c->splh_acc_content.clear();
+    c->splh_think_splitter = qwen4_bpe::ThinkStreamSplitter(
+        /*start_in_thinking=*/(!is_completions && eff != "off"),
+        tokenizer_.think_start_id(),
+        tokenizer_.think_end_id());
+    c->splh_raw_dec.reset();
+    c->phase = Conn::Phase::SplhStreaming;
+
+    sb.inflight.emplace(req_id, c);
+    ++sb.requests_total;
+    ++metrics_.direct_splh_requests;
+    ++metrics_.active_streams;
+    if (metrics_.active_streams > metrics_.peak_streams) metrics_.peak_streams = metrics_.active_streams;
+
+    // Keep client EVFILT_READ armed so client RST/FIN triggers instant SPLH Cancel (<0.1 ms)!
+    set_kevent(c->client_fd, EVFILT_READ, true, c->client_ev_read, &c->client_tag);
+    queue_splh_frame(sb, splh_tmp_tx_);
+  }
+
+  void ensure_splh_sse_headers(Conn *c) {
+    if (c->splh_headers_sent) return;
+    c->splh_headers_sent = true;
+    c->client_out.append("HTTP/1.1 200 OK\r\n"
+                         "Content-Type: text/event-stream\r\n"
+                         "Cache-Control: no-cache\r\n"
+                         "Transfer-Encoding: chunked\r\n"
+                         "Connection: ");
+    c->client_out.append(c->req.keep_alive ? "keep-alive" : "close");
+    c->client_out.append("\r\n\r\n");
+  }
+
+  void emit_splh_sse_delta(Conn *c, std::string_view delta_rc, std::string_view delta_content,
+                           const char *finish_reason, const splh::DoneEventView *usage_done = nullptr) {
+    ensure_splh_sse_headers(c);
+    std::string ev;
+    ev.reserve(256 + delta_rc.size() + delta_content.size());
+    ev.append("data: {\"id\":");
+    append_json_escaped(ev, c->splh_id_str);
+    ev.append(",\"object\":");
+    ev.append(c->splh_is_completions ? "\"text_completion\"" : "\"chat.completion.chunk\"");
+    ev.append(",\"created\":");
+    ev.append(std::to_string(c->splh_created_ts));
+    ev.append(",\"model\":");
+    append_json_escaped(ev, c->splh_model);
+    ev.append(",\"choices\":[{\"index\":0,");
+    if (c->splh_is_completions) {
+      ev.append("\"text\":");
+      append_json_escaped(ev, delta_content);
+    } else {
+      ev.append("\"delta\":{");
+      bool need_comma = false;
+      if (!c->splh_sent_role) {
+        c->splh_sent_role = true;
+        ev.append("\"role\":\"assistant\"");
+        need_comma = true;
+      }
+      if (!delta_rc.empty()) {
+        if (need_comma) ev.push_back(',');
+        ev.append("\"reasoning_content\":");
+        append_json_escaped(ev, delta_rc);
+        need_comma = true;
+      }
+      if (!delta_content.empty()) {
+        if (need_comma) ev.push_back(',');
+        ev.append("\"content\":");
+        append_json_escaped(ev, delta_content);
+      }
+      ev.push_back('}');
+    }
+    ev.append(",\"finish_reason\":");
+    if (finish_reason) {
+      append_json_escaped(ev, finish_reason);
+    } else {
+      ev.append("null");
+    }
+    ev.append("}]");
+    if (usage_done && c->splh_include_usage) {
+      const uint32_t total = usage_done->prompt_tokens + usage_done->completion_tokens;
+      ev.append(",\"usage\":{\"prompt_tokens\":");
+      ev.append(std::to_string(usage_done->prompt_tokens));
+      ev.append(",\"completion_tokens\":");
+      ev.append(std::to_string(usage_done->completion_tokens));
+      ev.append(",\"total_tokens\":");
+      ev.append(std::to_string(total));
+      ev.append(",\"prompt_tokens_details\":{\"cached_tokens\":");
+      ev.append(std::to_string(c->splh_cached_tokens));
+      ev.append("},\"completion_tokens_details\":{\"reasoning_tokens\":");
+      ev.append(std::to_string(c->splh_think_splitter.reasoning_tokens()));
+      ev.append("}}");
+    }
+    ev.append("}\n\n");
+    append_http_chunk(c->client_out, ev);
+    ++metrics_.sse_chunks_total;
+  }
+
+  void handle_splh_event(SplhBackend &sb, const splh::EngineEventView &ev) {
+    if (const auto *r = std::get_if<splh::ReadyEventView>(&ev)) {
+      sb.ready = true;
+      sb.max_concurrent = r->max_concurrent_requests;
+      sb.max_context = r->max_context_tokens;
+      return;
+    }
+    if (std::holds_alternative<splh::WarmingEventView>(ev) ||
+        std::holds_alternative<splh::PromptProgressEventView>(ev) ||
+        std::holds_alternative<splh::StatusJsonEventView>(ev)) {
+      return;
+    }
+    if (std::holds_alternative<splh::StartFailedEventView>(ev)) {
+      sb.ready = false;
+      return;
+    }
+
+    if (const auto *se = std::get_if<splh::StartEventView>(&ev)) {
+      auto it = sb.inflight.find(se->request_id);
+      if (it != sb.inflight.end()) {
+        it->second->splh_cached_tokens = se->matched_prompt_tokens;
+      }
+      return;
+    }
+
+    if (const auto *te = std::get_if<splh::TokensEventView>(&ev)) {
+      auto it = sb.inflight.find(te->request_id);
+      if (it == sb.inflight.end()) return;
+      Conn *c = it->second;
+      if (!c || c->phase == Conn::Phase::Closing) return;
+
+      if (!c->ttfb_recorded) {
+        c->ttfb_recorded = true;
+        metrics_.record_ttfb(now_ms(c->req_start, SteadyClock::now()));
+      }
+      sb.tokens_total += te->tokens.size();
+      metrics_.direct_splh_tokens += te->tokens.size();
+
+      std::string delta_rc;
+      std::string delta_content;
+      if (c->splh_is_completions) {
+        for (uint32_t tok_id : te->tokens) {
+          if (tok_id == tokenizer_.im_end_id() || tok_id == tokenizer_.eot_id()) continue;
+          c->splh_raw_dec.push_token(tokenizer_, tok_id, delta_content, /*skip_special=*/true);
+        }
+      } else {
+        for (uint32_t tok_id : te->tokens) {
+          c->splh_think_splitter.push_token(tokenizer_, tok_id, delta_rc, delta_content);
+        }
+      }
+
+      if (c->splh_stream) {
+        if (!delta_rc.empty() || !delta_content.empty()) {
+          emit_splh_sse_delta(c, delta_rc, delta_content, nullptr);
+          flush_client_out(c);
+          if (c->phase == Conn::Phase::Closing) destroy_conn(c);
+        }
+      } else {
+        c->splh_acc_reasoning.append(delta_rc);
+        c->splh_acc_content.append(delta_content);
+      }
+      return;
+    }
+
+    if (const auto *de = std::get_if<splh::DoneEventView>(&ev)) {
+      auto it = sb.inflight.find(de->request_id);
+      if (it == sb.inflight.end()) return;
+      Conn *c = it->second;
+      sb.inflight.erase(it);
+      c->splh_req_id = 0;
+      c->splh_backend_idx = -1;
+      c->splh_done = true;
+      if (metrics_.active_streams > 0) --metrics_.active_streams;
+      if (!c || c->phase == Conn::Phase::Closing) return;
+
+      if (!c->ttfb_recorded) {
+        c->ttfb_recorded = true;
+        metrics_.record_ttfb(now_ms(c->req_start, SteadyClock::now()));
+      }
+
+      std::string tail_rc, tail_content;
+      if (c->splh_is_completions) {
+        c->splh_raw_dec.flush(tail_content);
+      } else {
+        c->splh_think_splitter.flush(tail_rc, tail_content);
+      }
+      const char *fin = (de->reason == splh::FinishReason::Length) ? "length" : "stop";
+
+      ++metrics_.completed_requests;
+      if (c->splh_stream) {
+        if (!tail_rc.empty() || !tail_content.empty()) {
+          emit_splh_sse_delta(c, tail_rc, tail_content, nullptr);
+        }
+        emit_splh_sse_delta(c, "", "", fin, de);
+        append_http_chunk(c->client_out, "data: [DONE]\n\n");
+        ++metrics_.sse_chunks_total;
+        c->client_out.append("0\r\n\r\n");
+        flush_client_out(c);
+        if (c->phase == Conn::Phase::Closing) destroy_conn(c);
+      } else {
+        c->splh_acc_reasoning.append(tail_rc);
+        c->splh_acc_content.append(tail_content);
+        const uint32_t total_toks = de->prompt_tokens + de->completion_tokens;
+        std::string json_out;
+        json_out.reserve(512 + c->splh_acc_reasoning.size() + c->splh_acc_content.size());
+        json_out.append("{\"id\":");
+        append_json_escaped(json_out, c->splh_id_str);
+        json_out.append(",\"object\":");
+        json_out.append(c->splh_is_completions ? "\"text_completion\"" : "\"chat.completion\"");
+        json_out.append(",\"created\":");
+        json_out.append(std::to_string(c->splh_created_ts));
+        json_out.append(",\"model\":");
+        append_json_escaped(json_out, c->splh_model);
+        json_out.append(",\"choices\":[{\"index\":0,");
+        if (c->splh_is_completions) {
+          json_out.append("\"text\":");
+          append_json_escaped(json_out, c->splh_acc_content);
+        } else {
+          json_out.append("\"message\":{\"role\":\"assistant\",\"content\":");
+          append_json_escaped(json_out, c->splh_acc_content);
+          if (!c->splh_acc_reasoning.empty()) {
+            json_out.append(",\"reasoning_content\":");
+            append_json_escaped(json_out, c->splh_acc_reasoning);
+          }
+          json_out.push_back('}');
+        }
+        json_out.append(",\"finish_reason\":");
+        append_json_escaped(json_out, fin);
+        json_out.append("}],\"usage\":{\"prompt_tokens\":");
+        json_out.append(std::to_string(de->prompt_tokens));
+        json_out.append(",\"completion_tokens\":");
+        json_out.append(std::to_string(de->completion_tokens));
+        json_out.append(",\"total_tokens\":");
+        json_out.append(std::to_string(total_toks));
+        json_out.append(",\"prompt_tokens_details\":{\"cached_tokens\":");
+        json_out.append(std::to_string(c->splh_cached_tokens));
+        json_out.append("},\"completion_tokens_details\":{\"reasoning_tokens\":");
+        json_out.append(std::to_string(c->splh_think_splitter.reasoning_tokens()));
+        json_out.append("}}}");
+        send_local_json(c, 200, "OK", json_out, false);
+        if (c->phase == Conn::Phase::Closing) destroy_conn(c);
+      }
+      return;
+    }
+
+    if (const auto *ee = std::get_if<splh::ErrorEventView>(&ev)) {
+      if (ee->request_id == 0) {
+        sb.ready = false;
+        ++sb.errors_total;
+        return;
+      }
+      auto it = sb.inflight.find(ee->request_id);
+      if (it == sb.inflight.end()) return;
+      Conn *c = it->second;
+      sb.inflight.erase(it);
+      c->splh_req_id = 0;
+      c->splh_backend_idx = -1;
+      c->splh_done = true;
+      if (metrics_.active_streams > 0) --metrics_.active_streams;
+      ++sb.errors_total;
+      ++metrics_.error_requests;
+      if (!c || c->phase == Conn::Phase::Closing) return;
+
+      const int http_code = ee->retryable ? 503 : 400;
+      std::string err_json = "{\"error\":{\"message\":";
+      append_json_escaped(err_json, ee->message.empty() ? ee->code : ee->message);
+      err_json.append(",\"code\":");
+      append_json_escaped(err_json, ee->code);
+      err_json.append("}}");
+      if (c->splh_stream && c->splh_headers_sent) {
+        std::string ev_line = "data: " + err_json + "\n\n";
+        append_http_chunk(c->client_out, ev_line);
+        append_http_chunk(c->client_out, "data: [DONE]\n\n");
+        c->client_out.append("0\r\n\r\n");
+        flush_client_out(c);
+      } else {
+        send_local_json(c, http_code, ee->retryable ? "Service Unavailable" : "Bad Request", err_json, false);
+      }
+      if (c->phase == Conn::Phase::Closing) destroy_conn(c);
+    }
+  }
+
+  void on_splh_readable(SplhBackend &sb) {
+    if (sb.rx_fd < 0) return;
+    while (true) {
+      const ssize_t n = ::read(sb.rx_fd, sb.rx_buf.data(), sb.rx_buf.size());
+      if (n > 0) {
+        size_t off = 0;
+        const size_t total = static_cast<size_t>(n);
+        while (off < total) {
+          const splh::StreamStep step =
+              sb.decoder.consume(std::span<const uint8_t>(sb.rx_buf.data() + off, total - off));
+          off += step.consumed;
+          if (step.status == splh::StatusCode::Ok && step.frame) {
+            splh::EngineEventView ev;
+            if (splh::decode_engine_event(*step.frame, ev) == splh::StatusCode::Ok) {
+              handle_splh_event(sb, ev);
+            }
+          } else if (step.status == splh::StatusCode::NeedMoreData) {
+            break;
+          } else {
+            sb.ready = false;
+            return;
+          }
+        }
+      } else if (n == 0) {
+        sb.ready = false;
+        set_kevent(sb.rx_fd, EVFILT_READ, false, sb.ev_read, &sb.rx_tag);
+        // Fail any remaining inflight direct SPLH clients on this backend cleanly
+        std::vector<Conn *> orphaned;
+        orphaned.reserve(sb.inflight.size());
+        for (auto &kv : sb.inflight) orphaned.push_back(kv.second);
+        sb.inflight.clear();
+        for (Conn *c : orphaned) {
+          c->splh_req_id = 0;
+          c->splh_backend_idx = -1;
+          c->splh_done = true;
+          if (metrics_.active_streams > 0) --metrics_.active_streams;
+          ++sb.errors_total;
+          ++metrics_.error_requests;
+          if (!c->splh_headers_sent) {
+            send_local_json(c, 502, "Bad Gateway", "{\"error\":\"direct SPLH engine closed\"}", true);
+          } else {
+            c->phase = Conn::Phase::Closing;
+          }
+          if (c->phase == Conn::Phase::Closing) destroy_conn(c);
+        }
+        return;
+      } else {
+        if (errno == EAGAIN || errno == EWOULDBLOCK) break;
+        if (errno == EINTR) continue;
+        sb.ready = false;
+        return;
+      }
     }
   }
 
@@ -1694,8 +3060,28 @@ private:
         << "\"error_requests\":" << metrics_.error_requests << ","
         << "\"fallback_py_requests\":" << metrics_.fallback_py_requests << ","
         << "\"fallback_py_url\":\"" << (fallback_py_ ? fallback_py_->url : "") << "\","
+        << "\"direct_splh_enabled\":" << (cfg_.direct_splh_enabled() ? "true" : "false") << ","
+        << "\"direct_splh_ready\":" << (ready_splh_count() > 0 ? "true" : "false") << ","
+        << "\"direct_splh_backends_count\":" << splh_backends_.size() << ","
+        << "\"direct_splh_ready_backends\":" << ready_splh_count() << ","
+        << "\"direct_splh_requests\":" << metrics_.direct_splh_requests << ","
+        << "\"direct_splh_tokens\":" << metrics_.direct_splh_tokens << ","
+        << "\"direct_splh_cancels\":" << metrics_.direct_splh_cancels << ","
+        << "\"direct_splh_inflight\":" << total_splh_inflight() << ","
+        << "\"direct_splh_backends\":[";
+    for (size_t i = 0; i < splh_backends_.size(); ++i) {
+      const SplhBackend &sb = *splh_backends_[i];
+      if (i > 0) oss << ",";
+      oss << "{\"idx\":" << sb.idx << ",\"label\":\"" << sb.label << "\",\"ready\":"
+          << (sb.ready ? "true" : "false") << ",\"inflight\":" << sb.inflight.size()
+          << ",\"requests\":" << sb.requests_total << ",\"tokens\":" << sb.tokens_total
+          << ",\"cancels\":" << sb.cancels_total << ",\"errors\":" << sb.errors_total << "}";
+    }
+    oss << "],"
         << "\"active_streams\":" << metrics_.active_streams << ","
         << "\"peak_streams\":" << metrics_.peak_streams << ","
+        << "\"max_pool_per_backend\":" << cfg_.max_pool_per_backend << ","
+        << "\"fd_limit\":" << fd_limit_ << ","
         << "\"sse_chunks_total\":" << metrics_.sse_chunks_total << ","
         << "\"upstream_reuses\":" << metrics_.upstream_reuses << ","
         << "\"upstream_connects\":" << metrics_.upstream_connects << ","
@@ -1725,19 +3111,36 @@ private:
   Metrics metrics_;
   int kq_ = -1;
   int listen_fd_ = -1;
+  uint64_t fd_limit_ = 0;
   FdTag listen_tag_{};
   std::unordered_map<int, std::unique_ptr<Conn>> conns_;
+  std::vector<std::unique_ptr<Conn>> deferred_delete_;
   std::deque<std::pair<SteadyClock::time_point, int>> retry_queue_;
+
+  // Direct Zero-Python SPLH engine state (supports DP=N multi-instance load balancing)
+  qwen4_bpe::Qwen4Tokenizer tokenizer_;
+  std::vector<std::unique_ptr<SplhBackend>> splh_backends_;
+  uint64_t next_splh_req_id_ = 1;
+  std::vector<uint8_t> splh_tmp_tx_;
 };
 
 void usage(const char *argv0) {
-  std::cerr << "Usage: " << argv0 << " --backends URL[,URL...] [options]\n"
+  std::cerr << "Usage: " << argv0 << " (--backends URL[,URL...] | --direct-splh-socket PATH[,PATH...] --tokenizer FILE) [options]\n"
             << "  --host HOST                    Bind host (default 127.0.0.1)\n"
             << "  --port PORT                    Bind port (default 18892)\n"
             << "  --backends URL[,URL...]        Comma-separated upstream HTTP backend URLs\n"
+            << "  --direct-splh-socket P[,P...]  Zero-Python direct AF_UNIX SPLH socket(s) (comma-separated or repeatable for DP=N)\n"
+            << "  --direct-splh-fd FD[,FD...]    Zero-Python direct inherited SPLH socket/socketpair fd(s)\n"
+            << "  --direct-splh-cmd CMD          Zero-Python spawn native `splash serve-native ...` child process (repeatable for DP=N)\n"
+            << "  --tokenizer PATH               Path to HuggingFace Qwen4 tokenizer.json (required for direct SPLH)\n"
+            << "  --model-id NAME                Advertised model ID for direct SPLH mode (default qwen4-35b-a3b)\n"
+            << "  --default-effort LEVEL         Default reasoning effort for direct SPLH (xhigh/high/low/off, default high)\n"
+            << "  --default-max-tokens N         Default max output tokens for direct SPLH (default 4096)\n"
+            << "  --request-timeout-ms MS        Per-request SPLH deadline in ms (default 300000)\n"
             << "  --fallback-py-url URL          Optional Python intelligence router URL for -auto/-r5/-best4/-loop/-verify/-max & /v1/messages\n"
             << "  --orchestrator-url URL         Alias for --fallback-py-url\n"
-            << "  --max-pool N                   Max idle keep-alive sockets per backend (default 256)\n"
+            << "  --max-pool N                   Max idle keep-alive sockets per backend (default 1024)\n"
+            << "  --max-connecting N             Max concurrent TCP handshakes per backend (default 128)\n"
             << "  --sim-compact                  Enable opt-in Sticky Epoch-Watermark compaction (default off)\n"
             << "  --sim-threshold-bytes N        Min request bytes before compacting (default 98304)\n"
             << "  --sim-keep-tail-turns N        Recent assistant turns kept verbatim (default 4)\n"
@@ -1780,8 +3183,42 @@ int main(int argc, char **argv) {
       }
     } else if (arg == "--fallback-py-url" || arg == "--orchestrator-url") {
       cfg.fallback_py_url = need_val("--fallback-py-url");
+    } else if (arg == "--direct-splh-socket" || arg == "--direct-splash-socket") {
+      std::string list = need_val("--direct-splh-socket");
+      size_t start = 0;
+      while (start <= list.size()) {
+        size_t comma = list.find(',', start);
+        std::string item = (comma == std::string::npos) ? list.substr(start) : list.substr(start, comma - start);
+        if (!item.empty()) cfg.direct_splh_sockets.push_back(item);
+        if (comma == std::string::npos) break;
+        start = comma + 1;
+      }
+    } else if (arg == "--direct-splh-fd") {
+      std::string list = need_val("--direct-splh-fd");
+      size_t start = 0;
+      while (start <= list.size()) {
+        size_t comma = list.find(',', start);
+        std::string item = (comma == std::string::npos) ? list.substr(start) : list.substr(start, comma - start);
+        if (!item.empty()) cfg.direct_splh_fds.push_back(std::stoi(item));
+        if (comma == std::string::npos) break;
+        start = comma + 1;
+      }
+    } else if (arg == "--direct-splh-cmd" || arg == "--direct-splash-cmd") {
+      cfg.direct_splh_cmds.push_back(need_val("--direct-splh-cmd"));
+    } else if (arg == "--tokenizer") {
+      cfg.tokenizer_path = need_val("--tokenizer");
+    } else if (arg == "--model-id") {
+      cfg.model_id = need_val("--model-id");
+    } else if (arg == "--default-effort") {
+      cfg.default_effort = need_val("--default-effort");
+    } else if (arg == "--default-max-tokens") {
+      cfg.default_max_tokens = static_cast<uint32_t>(std::stoul(need_val("--default-max-tokens")));
+    } else if (arg == "--request-timeout-ms") {
+      cfg.request_timeout_ms = static_cast<uint64_t>(std::stoull(need_val("--request-timeout-ms")));
     } else if (arg == "--max-pool") {
       cfg.max_pool_per_backend = static_cast<size_t>(std::stoull(need_val("--max-pool")));
+    } else if (arg == "--max-connecting") {
+      cfg.max_connecting_per_backend = static_cast<size_t>(std::stoull(need_val("--max-connecting")));
     } else if (arg == "--sim-compact") {
       cfg.sim_compact = true;
     } else if (arg == "--sim-threshold-bytes") {

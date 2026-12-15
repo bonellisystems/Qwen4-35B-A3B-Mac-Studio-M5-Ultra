@@ -1,0 +1,30 @@
+{
+  "url": "http://127.0.0.1:18892",
+  "model": "bonelli/Qwen4-35B-A3B-M5-PLAIN8",
+  "seed": 42,
+  "total_requests": 10000,
+  "concurrency": 128,
+  "ok": 9108,
+  "failed": 892,
+  "rst_injected": 971,
+  "canary_leaks": 0,
+  "wall_s": 2033.711,
+  "rps": 4.9,
+  "latency_p50_ms": 1506.39,
+  "latency_p95_ms": 180002.6,
+  "latency_p99_ms": 182094.08,
+  "workloads": {
+    "canary_isolation": 1381,
+    "edge_unicode_ctrl": 1197,
+    "jagged_burst": 1411,
+    "long_4k_32k": 1045,
+    "micro_1tok": 1648,
+    "mid_stream_rst": 971,
+    "pathological_repeat": 1199,
+    "strict_tool_schema": 1148
+  },
+  "failure_kinds": {
+    "timeout": 892
+  },
+  "replay_seed_file": "~/Qwen4-35B-A3B-Mac-Studio-M5-Ultra/results/wave20_chaos_10k_failures_fb59b08e.json"
+}

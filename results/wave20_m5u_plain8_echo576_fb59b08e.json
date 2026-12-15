@@ -1,0 +1,9 @@
+{
+  "concurrency": 576,
+  "rounds": 3,
+  "total": 1728,
+  "passed": 1728,
+  "leaks": 0,
+  "wall_s": 8.65,
+  "commit": "fb59b08e"
+}

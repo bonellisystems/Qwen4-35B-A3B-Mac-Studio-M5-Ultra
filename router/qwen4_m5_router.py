@@ -2016,43 +2016,82 @@ def _is_competitive_code_prompt(user_prompt: str, code_verify: CodeVerifyResult)
     return False
 
 
-def _run_sandboxed_competitive_stress(
+@dataclass
+class StressVerifyResult:
+    ran: bool
+    issues: list[str]
+    oracle_defined: bool = False
+    oracle_verified: bool = False
+    oracle_discarded: bool = False
+    validator_verified: bool = False
+    small_cases_run: int = 0
+    large_case_ran: bool = False
+    counterexample_found: bool = False
+    tle_detected: bool = False
+    crash_detected: bool = False
+    minimal_counterexample: dict[str, str] | None = None
+
+
+def _run_sandboxed_competitive_stress_detailed(
     cand_code: str,
     stress_code: str,
     public_io_pairs: list[tuple[str, str]],
     *,
     is_func_entry: bool,
-    timeout_s: float = 4.5,
-) -> tuple[bool, list[str]]:
-    """Run model-generated brute-force differential + max-constraint TLE/memory stress test in an isolated subprocess.
+    timeout_s: float = 6.0,
+    per_case_timeout_s: float = 1.5,
+    max_small_cases: int = 50,
+) -> StressVerifyResult:
+    """Run model-generated brute-force differential + edge-case + max-constraint TLE/memory stress test
+    in an isolated subprocess with strict per-case timeout (SIGALRM) and RLIMIT_AS memory cap.
 
-    Safety invariant: Stage 1 validates `brute(inp)` against ALL `public_io_pairs` FIRST.
-    Differential mismatches from `brute` are ONLY trusted if `brute` passes 100% of public sample examples!
-    Unhandled exceptions, RecursionError, MemoryError, and TLE (>2.0s) on valid inputs are ALWAYS reported.
+    Safety invariants:
+    - Stage 1 validates `check_valid` and `brute(inp)` against ALL `public_io_pairs` FIRST.
+    - Differential mismatches from `brute` are ONLY trusted if `brute` passes 100% of public sample
+      examples without crashing or timing out; otherwise `brute` is discarded (`oracle_discarded=True`).
+    - Small test cases are sorted shortest-first so the minimal counterexample (N=1/N=2/etc.) is reported.
+    - Per-case `SIGALRM` + stage checkpoints guarantee a slow/buggy `brute` or generator NEVER falsely
+      blames a sample-passing candidate for TLE.
     """
     with tempfile.TemporaryDirectory(prefix="qwen4_stress_") as tmpdir:
         tmp_path = Path(tmpdir)
         res_path = tmp_path / "stress_res.json"
+        stage_path = tmp_path / "stress_stage.txt"
         payload_path = tmp_path / "stress_case.json"
         runner_path = tmp_path / "stress_runner.py"
+        per_case_cap = max(0.2, min(float(per_case_timeout_s), 2.5))
+        max_small = max(1, min(int(max_small_cases), 60))
         payload_path.write_text(
             json.dumps({
                 "cand_code": cand_code,
                 "stress_code": stress_code,
                 "public_io": public_io_pairs[:6],
                 "is_func_entry": is_func_entry,
+                "per_case_timeout_s": per_case_cap,
+                "max_small_cases": max_small,
+                "stage_file": str(stage_path),
             }),
             encoding="utf-8",
         )
         runner_src = r'''
-import inspect, io, json, os, sys, time
+import inspect, io, json, math, os, signal, sys, time, traceback
 
 res_file, case_file = sys.argv[1], sys.argv[2]
 case = json.loads(open(case_file, "r", encoding="utf-8").read())
+stage_file = case["stage_file"]
+per_case_cap = float(case.get("per_case_timeout_s", 1.5))
+max_small = int(case.get("max_small_cases", 50))
+
+def _mark_stage(name):
+    try:
+        open(stage_file, "w", encoding="utf-8").write(name)
+    except Exception:
+        pass
 
 try:
     import resource
-    resource.setrlimit(resource.RLIMIT_CPU, (5, 5))
+    cpu_lim = max(6, int(per_case_cap * 5) + 3)
+    resource.setrlimit(resource.RLIMIT_CPU, (cpu_lim, cpu_lim))
     resource.setrlimit(resource.RLIMIT_FSIZE, (4 * 1024 * 1024, 4 * 1024 * 1024))
     try:
         resource.setrlimit(resource.RLIMIT_AS, (1024 * 1024 * 1024, 1024 * 1024 * 1024))
@@ -2072,8 +2111,61 @@ for _mod, _attr in (("socket", "socket"), ("socket", "create_connection"), ("sub
 os.system = _blocked
 os.popen = _blocked
 
+class _CaseTimeout(BaseException):
+    pass
+
+_HAS_ALARM = hasattr(signal, "SIGALRM") and hasattr(signal, "setitimer")
+
+def _alarm_handler(_signum, _frame):
+    raise _CaseTimeout("per-case timeout")
+
+if _HAS_ALARM:
+    signal.signal(signal.SIGALRM, _alarm_handler)
+
+def _call_with_timeout(limit_s, fn, *args):
+    if _HAS_ALARM:
+        signal.setitimer(signal.ITIMER_REAL, max(0.05, float(limit_s)))
+    try:
+        return fn(*args)
+    finally:
+        if _HAS_ALARM:
+            signal.setitimer(signal.ITIMER_REAL, 0.0)
+
 def _norm(s):
     return "\n".join(ln.rstrip() for ln in str(s or "").strip().splitlines())
+
+def _outputs_match(got, exp):
+    ng, ne = _norm(got), _norm(exp)
+    if ng == ne:
+        return True
+    gl, el = ng.splitlines(), ne.splitlines()
+    if len(gl) != len(el):
+        return False
+    for a, b in zip(gl, el):
+        if a == b:
+            continue
+        ta, tb = a.split(), b.split()
+        if len(ta) != len(tb):
+            return False
+        for xa, xb in zip(ta, tb):
+            if xa == xb:
+                continue
+            try:
+                fa, fb = float(xa), float(xb)
+                if not (math.isfinite(fa) and math.isfinite(fb) and math.isclose(fa, fb, rel_tol=1e-5, abs_tol=1e-5)):
+                    return False
+            except Exception:
+                return False
+    return True
+
+def _short_tb(exc):
+    frames = traceback.extract_tb(exc.__traceback__) if getattr(exc, "__traceback__", None) else []
+    cand_frames = [f for f in frames if f.filename == "<candidate>"]
+    pick = cand_frames[-2:] if cand_frames else frames[-2:]
+    if not pick:
+        return f"{type(exc).__name__}: {exc}"
+    locs = " -> ".join(f"line {f.lineno} in {f.name}" for f in pick)
+    return f"{type(exc).__name__}: {exc} ({locs})"
 
 cand_code = case["cand_code"]
 stress_code = case["stress_code"]
@@ -2135,132 +2227,210 @@ def _run_cand(inp_str):
 
 issues = []
 ran = False
+oracle_defined = False
+brute_trusted = False
+oracle_discarded = False
+check_trusted = False
+small_cases_run = 0
+large_case_ran = False
+counterexample_found = False
+tle_detected = False
+crash_detected = False
+minimal_counterexample = None
+_PARSE_EXC = (ValueError, IndexError, KeyError, StopIteration, EOFError)
+
 try:
+    _mark_stage("stress_exec")
     s_ns = {"__name__": "__stress__"}
-    exec(compile(stress_code, "<stress>", "exec"), s_ns)
+    _call_with_timeout(1.0, exec, compile(stress_code, "<stress>", "exec"), s_ns)
     brute_fn = s_ns.get("brute") if callable(s_ns.get("brute")) else None
     gen_small = s_ns.get("gen_small") if callable(s_ns.get("gen_small")) else None
     gen_large = s_ns.get("gen_large") if callable(s_ns.get("gen_large")) else None
     check_valid = s_ns.get("check_valid") if callable(s_ns.get("check_valid")) else None
+    oracle_defined = brute_fn is not None
 
-    # Stage 1: Sanity-gate check_valid and brute_fn on public sample examples!
-    check_trusted = False
+    # Stage 1: Sanity-gate check_valid and brute_fn on ALL public sample examples FIRST!
     if check_valid and public_io:
+        _mark_stage("check_sample")
         all_ck = True
         for p_in, p_exp in public_io:
             try:
-                if not bool(check_valid(p_in, p_exp)):
+                if not bool(_call_with_timeout(0.5, check_valid, p_in, p_exp)):
                     all_ck = False
                     break
-            except Exception:
+            except BaseException:
                 all_ck = False
                 break
         check_trusted = all_ck
 
-    brute_trusted = False
     if brute_fn and public_io:
+        _mark_stage("brute_sample")
         all_ok = True
         matched_cnt = 0
         for p_in, p_exp in public_io:
             try:
-                t_b = time.monotonic()
-                b_out = brute_fn(p_in)
-                dt_b = time.monotonic() - t_b
-                if dt_b > 0.6:
-                    if len(p_in) > 120:
-                        continue
-                    all_ok = False
-                    break
-                ok_pub = (_norm(b_out) == _norm(p_exp))
+                b_out = _call_with_timeout(0.8, brute_fn, p_in)
+                ok_pub = _outputs_match(b_out, p_exp)
                 if not ok_pub and check_trusted:
                     try:
-                        ok_pub = bool(check_valid(p_in, b_out))
-                    except Exception:
+                        ok_pub = bool(_call_with_timeout(0.5, check_valid, p_in, b_out))
+                    except BaseException:
                         ok_pub = False
                 if not ok_pub:
                     all_ok = False
                     break
                 matched_cnt += 1
-            except Exception:
+            except _CaseTimeout:
+                if len(p_in) > 120:
+                    continue
+                all_ok = False
+                break
+            except BaseException:
                 all_ok = False
                 break
         brute_trusted = all_ok and (matched_cnt >= 1)
+        if not brute_trusted:
+            oracle_discarded = True
 
-    # Stage 2: Small-input differential + crash tests
+    # Stage 2: Small-input edge-case + differential tests (30-50 cases, sorted shortest-first for minimal counterexample!)
     if gen_small:
+        _mark_stage("gen_small")
         try:
-            small_cases = list(gen_small())[:25]
-        except Exception:
-            small_cases = []
-        t_s0 = time.monotonic()
-        for idx, s_in in enumerate(small_cases, 1):
-            if not isinstance(s_in, str) or not s_in.strip() or len(s_in) > 4096:
+            raw_small = list(_call_with_timeout(1.0, gen_small))
+        except BaseException:
+            raw_small = []
+        seen_in = set()
+        small_cases = []
+        for idx0, item in enumerate(raw_small):
+            if not isinstance(item, str) or not item.strip() or len(item) > 4096:
                 continue
-            if time.monotonic() - t_s0 > 1.2:
+            if item in seen_in:
+                continue
+            seen_in.add(item)
+            small_cases.append((len(item), idx0, item))
+            if len(small_cases) >= max_small:
+                break
+        small_cases.sort(key=lambda t: (t[0], t[1]))
+
+        t_s0 = time.monotonic()
+        for idx, (_ln, _o_idx, s_in) in enumerate(small_cases, 1):
+            if time.monotonic() - t_s0 > 2.8:
                 break
             ran = True
+            small_cases_run += 1
+            _mark_stage("cand_small")
             try:
                 t_c = time.monotonic()
-                c_out = _run_cand(s_in)
+                c_out = _call_with_timeout(per_case_cap, _run_cand, s_in)
                 dt_c = time.monotonic() - t_c
-                if dt_c > 0.8:
-                    issues.append(f"Stress test #{idx} was unexpectedly slow ({dt_c:.2f}s) on tiny input {s_in[:100]!r}.")
-                    break
-            except Exception as exc:
-                # Guard against malformed gen_small() inputs: only flag crash if brute_fn (or no brute) handles s_in cleanly!
+                if dt_c > per_case_cap:
+                    raise _CaseTimeout("per-case timeout")
+            except _CaseTimeout:
+                # Confirm s_in is valid if brute is trusted
                 if brute_trusted:
+                    _mark_stage("brute_small")
                     try:
-                        brute_fn(s_in)
-                    except Exception:
+                        _call_with_timeout(0.6, brute_fn, s_in)
+                    except BaseException:
                         continue
-                issues.append(f"Small-input stress test #{idx} crashed with {type(exc).__name__}: {exc} on input {s_in[:120]!r}")
+                tle_detected = True
+                issues.append(
+                    f"Small-input stress test #{idx} hit TLE (>{per_case_cap:.1f}s) on input {s_in[:140]!r} — "
+                    f"optimize complexity or check for infinite loop."
+                )
                 break
+            except Exception as exc:
+                if brute_trusted:
+                    _mark_stage("brute_small")
+                    try:
+                        _call_with_timeout(0.6, brute_fn, s_in)
+                    except BaseException:
+                        continue
+                elif oracle_discarded and isinstance(exc, _PARSE_EXC):
+                    continue
+                crash_detected = True
+                issues.append(
+                    f"Small-input stress test #{idx} crashed with {_short_tb(exc)} on input {s_in[:140]!r}"
+                )
+                break
+
             if check_trusted:
+                _mark_stage("check_small")
                 try:
-                    if not bool(check_valid(s_in, c_out)):
-                        issues.append(f"Small-input validator FAILED on input {s_in[:120]!r}: candidate returned {c_out[:120]!r}")
+                    if not bool(_call_with_timeout(0.5, check_valid, s_in, c_out)):
+                        counterexample_found = True
+                        minimal_counterexample = {"input": s_in[:300], "expected": "<valid per check_valid>", "got": _norm(c_out)[:300]}
+                        issues.append(f"Small-input validator FAILED on input {s_in[:160]!r}: candidate returned {_norm(c_out)[:160]!r}")
                         break
-                except Exception:
+                except BaseException:
                     pass
             elif brute_trusted:
+                _mark_stage("brute_small")
                 try:
-                    b_out = brute_fn(s_in)
-                    if _norm(c_out) != _norm(b_out):
+                    b_out = _call_with_timeout(0.6, brute_fn, s_in)
+                    if not _outputs_match(c_out, b_out):
+                        counterexample_found = True
+                        nb, nc = _norm(b_out), _norm(c_out)
+                        minimal_counterexample = {"input": s_in[:300], "expected": nb[:300], "got": nc[:300]}
                         issues.append(
-                            f"Small-input brute-force counterexample on input {s_in[:120]!r}: "
-                            f"brute-force got {_norm(b_out)[:120]!r}, candidate got {_norm(c_out)[:120]!r}"
+                            f"Minimal brute-force counterexample (oracle verified on prompt samples): "
+                            f"input={s_in[:160]!r} | brute_force_output={nb[:160]!r} | candidate_output={nc[:160]!r}"
                         )
                         break
-                except Exception:
+                except BaseException:
                     pass
 
     # Stage 3: Large/max-constraint TLE / RecursionError / MemoryError guard
     if not issues and gen_large:
+        _mark_stage("gen_large")
         try:
-            large_in = gen_large()
-        except Exception:
+            large_in = _call_with_timeout(1.0, gen_large)
+        except BaseException:
             large_in = None
-        if isinstance(large_in, str) and large_in.strip() and len(large_in) <= 200_000:
+        if isinstance(large_in, str) and large_in.strip() and len(large_in) <= 250_000:
             ran = True
+            large_case_ran = True
+            _mark_stage("cand_large")
             t_l0 = time.monotonic()
             try:
-                _run_cand(large_in)
+                _call_with_timeout(per_case_cap, _run_cand, large_in)
                 dt_l = time.monotonic() - t_l0
-                if dt_l > 1.8:
-                    issues.append(
-                        f"Large-input performance check took {dt_l:.2f}s (>1.8s TLE threshold) on valid large input "
-                        f"(len={len(large_in)} chars) — optimize algorithmic complexity."
-                    )
+                if dt_l > per_case_cap:
+                    raise _CaseTimeout("large TLE")
+            except _CaseTimeout:
+                tle_detected = True
+                issues.append(
+                    f"Large-input performance check hit TLE (>{per_case_cap:.1f}s threshold) on valid large input "
+                    f"(len={len(large_in)} chars) — optimize algorithmic time complexity (avoid O(N^2) or worse)."
+                )
             except RecursionError:
+                crash_detected = True
                 issues.append("Large-input stress test hit RecursionError — increase sys.setrecursionlimit or convert to iterative algorithm.")
             except MemoryError:
+                crash_detected = True
                 issues.append("Large-input stress test hit MemoryError — reduce memory footprint.")
             except Exception as exc:
-                issues.append(f"Large-input stress test crashed with {type(exc).__name__}: {exc}")
-except Exception:
+                if not (oracle_discarded and isinstance(exc, _PARSE_EXC)):
+                    crash_detected = True
+                    issues.append(f"Large-input stress test crashed with {_short_tb(exc)}")
+    _mark_stage("done")
+except BaseException:
     pass
 
-open(res_file, "w", encoding="utf-8").write(json.dumps({"ran": ran, "issues": issues[:4]}))
+open(res_file, "w", encoding="utf-8").write(json.dumps({
+    "ran": ran,
+    "issues": issues[:4],
+    "oracle_defined": oracle_defined,
+    "oracle_verified": brute_trusted,
+    "oracle_discarded": oracle_discarded,
+    "validator_verified": check_trusted,
+    "small_cases_run": small_cases_run,
+    "large_case_ran": large_case_ran,
+    "counterexample_found": counterexample_found,
+    "tle_detected": tle_detected,
+    "crash_detected": crash_detected,
+    "minimal_counterexample": minimal_counterexample,
+}))
 '''
         runner_path.write_text(runner_src, encoding="utf-8")
         clean_env = {"PATH": os.environ.get("PATH", ""), "HOME": tmpdir, "TMPDIR": tmpdir, "PYTHONIOENCODING": "utf-8"}
@@ -2278,18 +2448,72 @@ open(res_file, "w", encoding="utf-8").write(json.dumps({"ran": ran, "issues": is
                 check=False,
             )
         except subprocess.TimeoutExpired:
-            return True, ["Stress test timed out (>4.5s) — solution likely has TLE (O(N^2) or worse) on large valid inputs."]
+            last_stage = stage_path.read_text(encoding="utf-8").strip() if stage_path.is_file() else ""
+            if last_stage in ("cand_small", "cand_large"):
+                return StressVerifyResult(
+                    ran=True,
+                    issues=[
+                        f"Stress test timed out in {last_stage} (>{timeout_s:.1f}s) — "
+                        "solution likely has TLE (O(N^2) or worse) or an infinite loop on valid inputs."
+                    ],
+                    large_case_ran=(last_stage == "cand_large"),
+                    tle_detected=True,
+                )
+            # Timeout happened inside model-generated brute/generator: discard safely, NEVER blame candidate!
+            return StressVerifyResult(ran=False, issues=[], oracle_defined=True, oracle_discarded=True)
         except Exception:
-            return False, []
+            return StressVerifyResult(ran=False, issues=[])
         if res_path.is_file():
             try:
                 data = json.loads(res_path.read_text(encoding="utf-8"))
-                return bool(data.get("ran", False)), list(data.get("issues") or [])
+                return StressVerifyResult(
+                    ran=bool(data.get("ran", False)),
+                    issues=list(data.get("issues") or []),
+                    oracle_defined=bool(data.get("oracle_defined", False)),
+                    oracle_verified=bool(data.get("oracle_verified", False)),
+                    oracle_discarded=bool(data.get("oracle_discarded", False)),
+                    validator_verified=bool(data.get("validator_verified", False)),
+                    small_cases_run=int(data.get("small_cases_run", 0)),
+                    large_case_ran=bool(data.get("large_case_ran", False)),
+                    counterexample_found=bool(data.get("counterexample_found", False)),
+                    tle_detected=bool(data.get("tle_detected", False)),
+                    crash_detected=bool(data.get("crash_detected", False)),
+                    minimal_counterexample=data.get("minimal_counterexample"),
+                )
             except Exception:
                 pass
         if proc.returncode in (-24, 152, -9, 137):
-            return True, [f"Stress test exceeded sandbox CPU/memory limit (exit {proc.returncode}) — optimize time/space complexity."]
-        return False, []
+            last_stage = stage_path.read_text(encoding="utf-8").strip() if stage_path.is_file() else ""
+            if last_stage in ("cand_small", "cand_large"):
+                return StressVerifyResult(
+                    ran=True,
+                    issues=[f"Stress test exceeded sandbox CPU/memory limit (exit {proc.returncode}) — optimize time/space complexity."],
+                    large_case_ran=(last_stage == "cand_large"),
+                    tle_detected=True,
+                )
+            return StressVerifyResult(ran=False, issues=[], oracle_defined=True, oracle_discarded=True)
+        return StressVerifyResult(ran=False, issues=[])
+
+
+def _run_sandboxed_competitive_stress(
+    cand_code: str,
+    stress_code: str,
+    public_io_pairs: list[tuple[str, str]],
+    *,
+    is_func_entry: bool,
+    timeout_s: float = 6.0,
+    per_case_timeout_s: float = 1.5,
+) -> tuple[bool, list[str]]:
+    """Backwards-compatible wrapper returning `(ran, issues)`."""
+    res = _run_sandboxed_competitive_stress_detailed(
+        cand_code,
+        stress_code,
+        public_io_pairs,
+        is_func_entry=is_func_entry,
+        timeout_s=timeout_s,
+        per_case_timeout_s=per_case_timeout_s,
+    )
+    return res.ran, res.issues
 
 
 # ============================================================================
@@ -2332,6 +2556,34 @@ def _enum_contains(val: Any, enum_vals: list[Any]) -> bool:
         elif val == ev:
             return True
     return False
+
+
+_ISO_DATE_RE = re.compile(r"^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$")
+_ISO_DATETIME_RE = re.compile(
+    r"^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])[T ](?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-](?:[01]\d|2[0-3]):?[0-5]\d)?$"
+)
+_ISO_TIME_RE = re.compile(r"^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-](?:[01]\d|2[0-3]):?[0-5]\d)?$")
+_EMAIL_FMT_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+_URI_FMT_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*://\S+$")
+_UUID_FMT_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+
+
+def _validate_string_format(val: str, fmt: str, path: str) -> str | None:
+    f = fmt.strip().lower()
+    s = val.strip()
+    if f == "date" and not _ISO_DATE_RE.match(s):
+        return f"Parameter '{path}' value {val!r} must match Draft-07 format 'date' (YYYY-MM-DD)."
+    if f == "date-time" and not _ISO_DATETIME_RE.match(s):
+        return f"Parameter '{path}' value {val!r} must match Draft-07 format 'date-time' (ISO-8601)."
+    if f == "time" and not _ISO_TIME_RE.match(s):
+        return f"Parameter '{path}' value {val!r} must match Draft-07 format 'time' (HH:MM[:SS])."
+    if f == "email" and not _EMAIL_FMT_RE.match(s):
+        return f"Parameter '{path}' value {val!r} must match Draft-07 format 'email'."
+    if f in ("uri", "url") and not _URI_FMT_RE.match(s):
+        return f"Parameter '{path}' value {val!r} must match Draft-07 format '{f}'."
+    if f == "uuid" and not _UUID_FMT_RE.match(s):
+        return f"Parameter '{path}' value {val!r} must match Draft-07 format 'uuid'."
+    return None
 
 
 def _validate_json_schema_value(val: Any, schema: dict[str, Any], path: str) -> list[str]:
@@ -2416,6 +2668,11 @@ def _validate_json_schema_value(val: Any, schema: dict[str, Any], path: str) -> 
                     errors.append(f"Parameter '{path}' value {val!r} does not match required pattern {pat!r}.")
             except re.error:
                 pass
+        fmt = schema.get("format")
+        if isinstance(fmt, str) and fmt and val:
+            fmt_err = _validate_string_format(val, fmt, path)
+            if fmt_err:
+                errors.append(fmt_err)
 
     # Array items, uniqueness & bounds
     if isinstance(val, list):
@@ -2435,6 +2692,10 @@ def _validate_json_schema_value(val: Any, schema: dict[str, Any], path: str) -> 
         if isinstance(item_schema, dict):
             for idx, item in enumerate(val):
                 errors.extend(_validate_json_schema_value(item, item_schema, f"{path}[{idx}]"))
+        elif isinstance(item_schema, list):
+            for idx, item in enumerate(val):
+                if idx < len(item_schema) and isinstance(item_schema[idx], dict):
+                    errors.extend(_validate_json_schema_value(item, item_schema[idx], f"{path}[{idx}]"))
 
     # Nested object properties, property count & required keys
     if isinstance(val, dict):
@@ -2451,6 +2712,8 @@ def _validate_json_schema_value(val: Any, schema: dict[str, Any], path: str) -> 
         for k, v in val.items():
             if k in props and isinstance(props[k], dict):
                 errors.extend(_validate_json_schema_value(v, props[k], f"{path}.{k}"))
+            elif isinstance(addl, dict):
+                errors.extend(_validate_json_schema_value(v, addl, f"{path}.{k}"))
             elif props and addl is False:
                 errors.append(f"Object '{path}' received unexpected key '{k}'.")
     return errors
@@ -2880,6 +3143,7 @@ class M5Qwen4Router:
             "best_of_n_requests": 0,
             "best_of_n_majority_hits": 0,
             "heterogeneous_best_of_n": 0,
+            "triple_depth_best_of_n": 0,
             "auto_requests": 0,
             "neural_loop_requests": 0,
             "anthropic_requests": 0,
@@ -2899,6 +3163,11 @@ class M5Qwen4Router:
             "edge_case_repairs": 0,
             "stress_test_checks": 0,
             "stress_test_repairs": 0,
+            "stress_oracle_verified": 0,
+            "stress_oracle_discarded": 0,
+            "stress_counterexamples_caught": 0,
+            "stress_tle_caught": 0,
+            "r5_72l_escalations": 0,
             "truncation_recoveries": 0,
             "loop_guard_triggers": 0,
             "started_at": time.time(),
@@ -2938,7 +3207,7 @@ class M5Qwen4Router:
         for b in all_bs:
             ok = False
             t0 = time.perf_counter()
-            for ep in ("/health", "/ready"):
+            for ep in ("/health", "/ready", "/v1/models"):
                 try:
                     with urllib.request.urlopen(f"{b.url}{ep}", timeout=2.0) as r:
                         if r.status == 200:
@@ -2990,6 +3259,15 @@ class M5Qwen4Router:
             chosen.total_requests += 1
             return chosen
 
+    def is_triple_depth_ready(self) -> bool:
+        """Return True when all 3 co-resident neural depth tiers (40L + 56L T=2 + 72L T=3) have healthy backends."""
+        with self.lock:
+            return bool(
+                any(b.healthy for b in self.backends)
+                and any(b.healthy for b in self.loop_t2_backends)
+                and any(b.healthy for b in self.loop_t3_backends)
+            )
+
     def select_diverse_backends(
         self,
         n: int,
@@ -2997,29 +3275,64 @@ class M5Qwen4Router:
         *,
         heterogeneous: bool = True,
     ) -> list[BackendState]:
-        """Select N backends for parallel Best-of-N consensus.
+        """Select N backends for parallel Best-of-N consensus across co-resident neural depths.
 
-        On 512 GiB Mac Studio M5 Ultra, when a healthy co-resident 72L loop backend
-        (`--loop-backend` / `--loop-t3-url`) is configured alongside 40L base backend(s),
-        automatically interleaves `[40L, 72L, 40L, 72L]` trajectories for architectural
-        depth diversity, gracefully falling back to 40L-only when none is configured.
+        On 512 GiB Mac Studio M5 Ultra:
+        - Triple-depth (`40L` + `56L T=2` + `72L T=3` all healthy):
+            * N=3 (`-best3`) -> `[40L, 56L, 72L]` (3 distinct neural depths)
+            * N=4 (`-best4`) -> `[40L, 72L, 56L, 72L]` (initial 3-then-1 consensus spans all 3 depths; slot 4 tie-breaks with 72L!)
+        - Dual-depth (`40L` + `72L` only) -> `[40L, 72L, 40L, 72L]`
+        - Dual-depth (`40L` + `56L` only) -> `[40L, 56L, 40L, 56L]`
+        - Single-depth (`40L` only) -> `[40L, 40L, ...]`
         """
         with self.lock:
             healthy_base = [b for b in self.backends if b.healthy] or list(self.backends)
             ordered_base = sorted(healthy_base, key=lambda b: (b.inflight, b.total_requests))
-            healthy_loop = [b for b in self.loop_t3_backends if b.healthy] if heterogeneous else []
-            ordered_loop = sorted(healthy_loop, key=lambda b: (b.inflight, b.total_requests))
+            healthy_t2 = [b for b in self.loop_t2_backends if b.healthy] if heterogeneous else []
+            ordered_t2 = sorted(healthy_t2, key=lambda b: (b.inflight, b.total_requests))
+            healthy_t3 = [b for b in self.loop_t3_backends if b.healthy] if heterogeneous else []
+            ordered_t3 = sorted(healthy_t3, key=lambda b: (b.inflight, b.total_requests))
 
             chosen: list[BackendState] = []
-            if ordered_loop and n >= 2:
-                # Interleave 40L base (even indices) and 72L looped (odd indices):
-                #   N=3 -> [40L, 72L, 40L]
-                #   N=4 -> [40L, 72L, 40L, 72L] (so 3-then-1 unanimity ALREADY spans both depths!)
+            if ordered_t2 and ordered_t3 and n >= 3:
+                # Triple-depth schedule:
+                #   N=3 -> [40L, 56L, 72L]
+                #   N=4 -> [40L, 72L, 56L, 72L]
+                tier_seq = (
+                    (ordered_base, ordered_t2, ordered_t3)
+                    if n == 3
+                    else (ordered_base, ordered_t3, ordered_t2, ordered_t3)
+                )
+                cursors = {id(ordered_base): 0, id(ordered_t2): 0, id(ordered_t3): 0}
+                for i in range(n):
+                    pool = tier_seq[i % len(tier_seq)]
+                    pid = id(pool)
+                    b = pool[cursors[pid] % len(pool)]
+                    cursors[pid] += 1
+                    b.inflight += 1
+                    b.total_requests += 1
+                    chosen.append(b)
+            elif ordered_t3 and n >= 2:
+                # Dual-depth 40L + 72L interleave: [40L, 72L, 40L, 72L]
                 bi = 0
                 li = 0
                 for i in range(n):
                     if i % 2 == 1:
-                        b = ordered_loop[li % len(ordered_loop)]
+                        b = ordered_t3[li % len(ordered_t3)]
+                        li += 1
+                    else:
+                        b = ordered_base[bi % len(ordered_base)]
+                        bi += 1
+                    b.inflight += 1
+                    b.total_requests += 1
+                    chosen.append(b)
+            elif ordered_t2 and n >= 2:
+                # Dual-depth 40L + 56L interleave: [40L, 56L, 40L, 56L]
+                bi = 0
+                li = 0
+                for i in range(n):
+                    if i % 2 == 1:
+                        b = ordered_t2[li % len(ordered_t2)]
                         li += 1
                     else:
                         b = ordered_base[bi % len(ordered_base)]
@@ -3267,8 +3580,29 @@ def apply_auto_routing(payload: dict[str, Any], router: M5Qwen4Router) -> tuple[
     mod = dict(payload)
     has_tools = bool(mod.get("tools"))
     if has_tools:
-        if "reasoning_effort" not in mod and not (isinstance(mod.get("chat_template_kwargs"), dict) and "enable_thinking" in mod["chat_template_kwargs"]):
-            mod["reasoning_effort"] = "low"
+        msgs = mod.get("messages") or []
+        is_single_turn_dispatch = (
+            isinstance(msgs, list)
+            and len(msgs) <= 4
+            and not any(isinstance(m, dict) and m.get("role") == "tool" for m in msgs)
+            and not has_multimodal_content(mod)
+        )
+        ctk = mod.get("chat_template_kwargs")
+        thinking_disabled = (
+            str(mod.get("reasoning_effort") or "").strip().lower() in ("none", "off")
+            or (isinstance(ctk, dict) and ctk.get("enable_thinking") is False)
+        )
+        if not thinking_disabled:
+            if is_single_turn_dispatch:
+                # Single-turn stateless tool dispatch benefits from crisp low-effort routing
+                # (caps global high/xhigh overrides that induce argument fabrication & tool overthinking)
+                cur_eff = str(mod.get("reasoning_effort") or "").strip().lower()
+                if not cur_eff or _effort_rank(cur_eff) > _effort_rank("low"):
+                    mod["reasoning_effort"] = "low"
+                if isinstance(ctk, dict) and _effort_rank(str(ctk.get("reasoning_effort") or "")) > _effort_rank("low"):
+                    mod["chat_template_kwargs"] = {**ctk, "reasoning_effort": "low"}
+            elif "reasoning_effort" not in mod and not (isinstance(ctk, dict) and "enable_thinking" in ctk):
+                mod["reasoning_effort"] = "low"
         if "temperature" not in mod:
             mod["temperature"] = 0.0
         return mod, None, "auto_tools_low"
@@ -3489,6 +3823,118 @@ def _param_name_mentioned(key: str, text_low: str) -> bool:
     return any(re.search(rf"\b{re.escape(t)}", text_low) for t in toks)
 
 
+_TOOL_ID_STOPWORDS = frozenset({
+    "get", "set", "run", "call", "do", "make", "use", "api", "func", "function", "tool",
+    "data", "info", "item", "items", "val", "value", "values", "num", "str", "obj", "req",
+    "res", "result", "the", "for", "and", "with", "from", "by", "to", "of", "in", "on", "at",
+    "all", "one", "new", "my", "your", "user", "client", "service", "helper", "util", "utils",
+})
+
+_FREE_TEXT_PARAM_NAMES = frozenset({
+    "query", "q", "message", "msg", "text", "prompt", "content", "description", "desc",
+    "reason", "body", "note", "notes", "summary", "title", "subject", "question", "input",
+    "expression", "expr", "equation", "formula", "code", "command", "cmd", "comment",
+})
+
+_PLACEHOLDER_EXACT = frozenset({
+    "example@example.com", "user@example.com", "john@example.com", "test@example.com",
+    "placeholder", "unknown", "unspecified", "not_specified", "not specified", "tbd",
+    "n/a", "none", "null", "dummy", "test_user", "default_user", "xxx", "todo", "dontcare",
+})
+
+_PLACEHOLDER_PREFIX_RE = re.compile(r"^(?:your_|<[^>]{2,40}>|\[[^\]]{2,40}\]|placeholder_)", re.I)
+
+
+def _is_fabricated_placeholder(val: Any, text_low: str) -> bool:
+    """Return True if `val` looks like a synthetic placeholder NOT present in the user's text."""
+    if not isinstance(val, str):
+        return False
+    s = val.strip().lower()
+    if not s or s in text_low:
+        return False
+    if s in _PLACEHOLDER_EXACT:
+        return True
+    if _PLACEHOLDER_PREFIX_RE.match(s):
+        return True
+    return False
+
+
+def _identifier_tokens(ident: str) -> list[str]:
+    """Split snake_case / camelCase / dotted tool identifiers into informative lowercase tokens."""
+    s = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", ident or "").lower()
+    out: list[str] = []
+    seen: set[str] = set()
+    for tok in re.split(r"[^a-z0-9]+", s):
+        if len(tok) >= 3 and tok not in _TOOL_ID_STOPWORDS and tok not in seen:
+            seen.add(tok)
+            out.append(tok)
+    return out
+
+
+def _token_in_text(tok: str, text_low: str) -> bool:
+    if re.search(rf"\b{re.escape(tok)}", text_low):
+        return True
+    if len(tok) >= 4 and tok.endswith("s") and re.search(rf"\b{re.escape(tok[:-1])}", text_low):
+        return True
+    if len(tok) >= 5 and tok.endswith("es") and re.search(rf"\b{re.escape(tok[:-2])}", text_low):
+        return True
+    return False
+
+
+def _find_competing_tools(
+    called_name: str,
+    user_low: str,
+    tool_meta: dict[str, dict[str, Any]],
+) -> list[str]:
+    """Identify sibling/alternative tools in `tool_meta` that lexically align strictly better with `user_low`."""
+    if len(tool_meta) < 2 or called_name not in tool_meta:
+        return []
+    called_info = tool_meta[called_name]
+    called_toks = set(called_info["tokens"])
+    called_name_hits = sum(1 for t in called_toks if _token_in_text(t, user_low))
+    called_req_hits = sum(1 for rk in called_info["required"] if _param_name_mentioned(rk, user_low))
+    called_score = called_name_hits * 2 + called_req_hits
+
+    candidates: list[tuple[int, str]] = []
+    for other_name, oinfo in tool_meta.items():
+        if other_name == called_name:
+            continue
+        other_toks = set(oinfo["tokens"])
+        if not other_toks:
+            continue
+        other_name_hits = sum(1 for t in other_toks if _token_in_text(t, user_low))
+        other_req_hits = sum(1 for rk in oinfo["required"] if _param_name_mentioned(rk, user_low))
+        other_score = other_name_hits * 2 + other_req_hits
+
+        shared_toks = called_toks & other_toks
+        distinct_called = called_toks - other_toks
+        distinct_other = other_toks - called_toks
+
+        called_unmatched = [t for t in distinct_called if not _token_in_text(t, user_low)]
+        other_matched = [t for t in distinct_other if _token_in_text(t, user_low)]
+
+        # High-precision Case 1: sibling tools sharing a domain token where the user explicitly
+        # named the alternative's distinguishing token(s) and NOT the called tool's distinguishing token(s)
+        is_better_sibling = (
+            bool(shared_toks)
+            and bool(other_matched)
+            and bool(called_unmatched)
+            and other_score > called_score
+        )
+        # High-precision Case 2: called tool matched zero identifier tokens while another tool
+        # matched >=2 explicit identifier tokens from the user's message
+        is_much_better_match = (
+            called_name_hits == 0
+            and other_name_hits >= 2
+            and other_score >= called_score + 3
+        )
+        if is_better_sibling or is_much_better_match:
+            candidates.append((other_score - called_score, other_name))
+
+    candidates.sort(key=lambda x: (-x[0], x[1]))
+    return [name for _, name in candidates[:3]]
+
+
 def _detect_tool_call_audit_risks(
     user_text: str,
     tool_calls: list[dict[str, Any]],
@@ -3498,25 +3944,34 @@ def _detect_tool_call_audit_risks(
 
     Returns `(risks, preserve_call_count, allow_refusal)`.
     - Never triggers on zero calls (preserves irrelevance refusals untouched).
-    - Never asks to remove parallel calls.
-    - When only optional-parameter or unit/format risks fire, enforces `preserve_call_count=True, allow_refusal=False`.
+    - Never asks to remove distinct parallel calls.
+    - Detects unrequested optional params, unit/date/format contradictions, fabricated/ungrounded
+      required arguments, accidental exact-duplicate parallel calls, and competing sibling tools.
     """
     if not isinstance(tools, list) or not tools or not tool_calls:
         return [], False, False
     tool_map: dict[str, dict[str, Any]] = {}
+    tool_meta: dict[str, dict[str, Any]] = {}
     for t in tools:
         if not isinstance(t, dict):
             continue
         fn = t.get("function") if isinstance(t.get("function"), dict) else t
         name = fn.get("name")
         if isinstance(name, str) and name:
-            tool_map[name] = fn.get("parameters") if isinstance(fn.get("parameters"), dict) else {}
+            params = fn.get("parameters") if isinstance(fn.get("parameters"), dict) else {}
+            tool_map[name] = params
+            tool_meta[name] = {
+                "tokens": _identifier_tokens(name),
+                "required": list(params.get("required") or []),
+            }
 
     risks: list[str] = []
     u_low = (user_text or "").lower()
     unreq_opt: list[str] = []
     unit_fmt_notes: list[str] = []
-    ungrounded_req_num: list[str] = []
+    ungrounded_req: list[str] = []
+    competing_notes: list[str] = []
+    has_exact_dup = False
     all_req_ungrounded = False
 
     # Pre-scan prompt for explicit percentage and negative-exponent scientific notation tokens
@@ -3531,6 +3986,7 @@ def _detect_tool_call_audit_risks(
         except Exception:
             pass
 
+    seen_canon_calls: set[tuple[str, str]] = set()
     for tc in tool_calls:
         if not isinstance(tc, dict):
             continue
@@ -3548,8 +4004,15 @@ def _detect_tool_call_audit_risks(
         if not isinstance(args, dict):
             continue
 
+        if len(tool_calls) >= 2:
+            canon_sig = (tname, json.dumps(args, sort_keys=True, ensure_ascii=False, default=str))
+            if canon_sig in seen_canon_calls and not re.search(r"\b(?:twice|two\s+times|2\s+times|again|duplicate|repeat)\b", u_low):
+                has_exact_dup = True
+            seen_canon_calls.add(canon_sig)
+
         req_checked = 0
         req_grounded = 0
+        req_has_freetext_or_enum = False
         for k, v in args.items():
             pschema = props.get(k) if isinstance(props.get(k), dict) else {}
             pdefault = pschema.get("default")
@@ -3569,21 +4032,28 @@ def _detect_tool_call_audit_risks(
                     unreq_opt.append(f"{tname}.{k}={v!r}")
             else:
                 req_checked += 1
+                if k_low in _FREE_TEXT_PARAM_NAMES or isinstance(pschema.get("enum"), list):
+                    req_has_freetext_or_enum = True
+                if _is_fabricated_placeholder(v, u_low):
+                    if len(tool_calls) == 1:
+                        ungrounded_req.append(f"{tname}.{k}={v!r}")
+                    continue
                 grounded = _value_grounded_in_text(v, u_low)
                 if grounded:
                     req_grounded += 1
                 elif len(tool_calls) == 1:
-                    # Strictly flag ungrounded required numeric parameter (or numeric list)
+                    # Flag ungrounded required numeric parameter (or numeric list)
                     if isinstance(v, (int, float)) and not isinstance(v, bool):
-                        ungrounded_req_num.append(f"{tname}.{k}={v!r}")
+                        ungrounded_req.append(f"{tname}.{k}={v!r}")
                     elif isinstance(v, list) and v and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in v):
                         if any(not _value_grounded_in_text(x, u_low) for x in v):
-                            ungrounded_req_num.append(f"{tname}.{k}={v!r}")
+                            ungrounded_req.append(f"{tname}.{k}={v!r}")
 
             # 2. Objective unit/scale/format contradictions ONLY
             if isinstance(v, str):
+                vs = v.strip()
                 # ISO timestamp ending with trailing 'Z' when user did not specify UTC/GMT/Z
-                if re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?Z", v.strip()):
+                if re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?Z", vs):
                     if not re.search(r"\b(?:utc|gmt|zulu)\b", u_low) and ("z" not in u_low.split()):
                         if has_tz_prop or any(t in k_low for t in ("date", "time")):
                             unit_fmt_notes.append(
@@ -3595,6 +4065,15 @@ def _detect_tool_call_audit_risks(
                 if any(z in k_low for z in ("timezone", "time_zone", "zone")) and re.search(r"\btime\s*zone\b", v, re.I):
                     unit_fmt_notes.append(
                         f"Parameter '{tname}.{k}' is {v!r}; use a clean standard timezone identifier or city name without the words 'time zone'."
+                    )
+                # Explicit date-format contradiction against schema description
+                if "yyyy-mm-dd" in pdesc and "mm/dd/yyyy" not in pdesc and re.fullmatch(r"\d{1,2}/\d{1,2}/\d{2,4}", vs):
+                    unit_fmt_notes.append(
+                        f"Parameter '{tname}.{k}' passed {v!r}, but its schema description expects 'YYYY-MM-DD' format."
+                    )
+                elif "mm/dd/yyyy" in pdesc and "yyyy-mm-dd" not in pdesc and re.fullmatch(r"\d{4}-\d{2}-\d{2}", vs):
+                    unit_fmt_notes.append(
+                        f"Parameter '{tname}.{k}' passed {v!r}, but its schema description expects 'MM/DD/YYYY' format."
                     )
             elif isinstance(v, (int, float)) and not isinstance(v, bool):
                 # Percentage-as-integer vs decimal rate contradiction
@@ -3619,8 +4098,17 @@ def _detect_tool_call_audit_risks(
                             f"Parameter '{tname}.{k}' passed scalar dict values {v!r}, but its schema description indicates values should be lists/arrays."
                         )
 
-        if len(tool_calls) == 1 and req_checked >= 1 and req_grounded == 0:
+        if len(tool_calls) == 1 and req_checked >= 1 and req_grounded == 0 and not req_has_freetext_or_enum:
             all_req_ungrounded = True
+
+        # 3. Competing sibling/alternative tool selection check (single-call multi-tool dispatch)
+        if len(tool_calls) == 1 and len(tool_meta) >= 2 and tname in tool_meta:
+            alt_tools = _find_competing_tools(tname, u_low, tool_meta)
+            if alt_tools:
+                competing_notes.append(
+                    f"Alternative tool candidate(s) {alt_tools} align more closely with explicit terms/parameters in the user's message than '{tname}'. "
+                    f"Re-read the provided tool descriptions carefully and call the single best-matching tool (or keep '{tname}' if it is truly exact)."
+                )
 
     if unreq_opt:
         risks.append(
@@ -3630,18 +4118,26 @@ def _detect_tool_call_audit_risks(
         )
     if unit_fmt_notes:
         risks.extend(unit_fmt_notes[:3])
+    if competing_notes:
+        risks.extend(competing_notes[:2])
+    if has_exact_dup:
+        risks.append(
+            "Duplicate identical tool call detected in the parallel tool list. Remove accidental duplicate calls "
+            "unless the user explicitly requested repeating the identical call."
+        )
 
     allow_refusal = False
-    if len(tool_calls) == 1 and ungrounded_req_num:
+    if len(tool_calls) == 1 and (ungrounded_req or all_req_ungrounded):
         allow_refusal = True
+        detail = f"Required parameter(s) {ungrounded_req[:4]} " if ungrounded_req else "None of the required parameter values "
         risks.append(
-            f"Required numeric parameter(s) {ungrounded_req_num[:4]} do not appear directly in the user's message. "
+            f"{detail}appear grounded in the user's message. "
             "Check tool relevance carefully: if NO provided tool matches what the user asked OR the user never supplied "
             "required parameter values, DO NOT fabricate arguments — answer the user directly in plain text with NO tool calls. "
             "Otherwise re-emit the corrected tool call with exact values from the user's message."
         )
 
-    preserve_call_count = bool(risks) and not allow_refusal
+    preserve_call_count = bool(risks) and not allow_refusal and not has_exact_dup
     return risks, preserve_call_count, allow_refusal
 
 
@@ -3661,6 +4157,7 @@ def _audit_tool_calls_once(
     *,
     preserve_call_count: bool = False,
     allow_refusal: bool = True,
+    allow_tool_switch: bool = False,
 ) -> tuple[dict[str, Any], bool, int]:
     """Run one fast KV-hot precision audit via native OpenAI `tool_calls` + `role=tool` protocol."""
     choice = (resp_obj.get("choices") or [{}])[0]
@@ -3673,11 +4170,20 @@ def _audit_tool_calls_once(
     # Use native OpenAI tool_calls + role="tool" feedback so the model stays in native structured tool-call mode
     audit_msgs = list(orig_payload.get("messages") or [])
     audit_msgs.append({"role": "assistant", "content": content, "tool_calls": tcs})
-    tool_instruction = (
-        "Re-emit the corrected structured tool call(s) keeping the same tool count and preserving all user-requested parameters."
-        if preserve_call_count
-        else "Re-emit corrected structured tool call(s), OR if no provided tool applies / required inputs are missing, answer the user directly in plain text with no tool calls."
-    )
+    if preserve_call_count and allow_tool_switch:
+        tool_instruction = (
+            "Re-emit the corrected structured tool call(s) keeping the same tool count, selecting the exact best-matching "
+            "tool from the provided schema and preserving all user-requested parameters."
+        )
+    elif preserve_call_count:
+        tool_instruction = (
+            "Re-emit the corrected structured tool call(s) keeping the same tool count and preserving all user-requested parameters."
+        )
+    else:
+        tool_instruction = (
+            "Re-emit corrected structured tool call(s), OR if no provided tool applies / required inputs are missing, "
+            "answer the user directly in plain text with no tool calls."
+        )
     warn_payload = json.dumps({
         "status": "validation_warning",
         "executed": False,
@@ -3731,10 +4237,11 @@ def _audit_tool_calls_once(
     if preserve_call_count:
         if len(aud_tcs) != len(tcs):
             return resp_obj, False, aud_comp
-        orig_names = sorted(str(((c.get("function") or {}) if isinstance(c, dict) else {}).get("name") or "") for c in tcs)
-        new_names = sorted(str(((c.get("function") or {}) if isinstance(c, dict) else {}).get("name") or "") for c in aud_tcs)
-        if new_names != orig_names:
-            return resp_obj, False, aud_comp
+        if not allow_tool_switch:
+            orig_names = sorted(str(((c.get("function") or {}) if isinstance(c, dict) else {}).get("name") or "") for c in tcs)
+            new_names = sorted(str(((c.get("function") or {}) if isinstance(c, dict) else {}).get("name") or "") for c in aud_tcs)
+            if new_names != orig_names:
+                return resp_obj, False, aud_comp
     if not allow_refusal and not aud_tcs:
         return resp_obj, False, aud_comp
     if not aud_tcs and _AUDIT_META_RE.search(aud_content):
@@ -3947,80 +4454,126 @@ def _synthesize_and_run_competitive_stress_test(
     *,
     rem_budget: int,
     cached_stress_code: str | None = None,
-) -> tuple[bool, list[str], int, str | None]:
-    """Ask the model for a tiny brute-force oracle + small random inputs + large TLE probe, and run in sandbox."""
+    prefix_key: str = "",
+) -> tuple[StressVerifyResult, int, str | None, str | None]:
+    """Synthesize a small-N brute-force oracle + 30-50 edge/random small inputs + max-N TLE probe
+    (preferring co-resident 72L when `--loop-backend` is healthy, else 40L) and run in sandbox."""
+    empty_res = StressVerifyResult(ran=False, issues=[])
     prompt_asserts = extract_prompt_assert_tests(user_text)
     public_io = _extract_prompt_assert_io_pairs(prompt_asserts) if code_verify.kind == "assert" else extract_prompt_io_examples(user_text)
     if not public_io:
-        return False, [], 0, cached_stress_code
+        return empty_res, 0, cached_stress_code, None
 
     comp = 0
     stress_code = cached_stress_code
+    oracle_backend_name: str | None = None
     if not stress_code:
-        if rem_budget < 3072:
-            return False, [], 0, None
+        if rem_budget < 1536:
+            return empty_res, 0, None, None
         stress_msgs = [
             {
                 "role": "user",
                 "content": (
                     "Write a compact, self-contained Python stress-test script (Python standard library ONLY) "
                     "for the algorithmic problem below. Define:\n"
-                    "1. `def brute(inp: str) -> str:` — a dead-simple, obviously-correct brute-force solver for SMALL inputs "
-                    "(e.g., N <= 8) returning the exact output string.\n"
-                    "2. `def gen_small() -> list[str]:` — returns 15 to 20 diverse small valid input strings "
-                    "(minimum N, boundary/degenerate cases, all-equal, sorted/reverse, random small cases using `random.Random(42)`).\n"
-                    "3. `def gen_large() -> str:` — returns ONE valid large input string respecting the problem's stated "
-                    "constraints (capped at <=120KB text) to detect O(N^2) TLE, RecursionError, or MemoryError.\n"
+                    "1. `def brute(inp: str) -> str:` — a dead-simple, obviously-correct brute-force or independent "
+                    "reference solver for SMALL inputs (e.g., N <= 8) with zero clever shortcuts, returning the exact output string.\n"
+                    "2. `def gen_small() -> list[str]:` — returns 35 to 45 diverse small valid input strings covering "
+                    "explicit boundary/edge cases (N=1, N=2, minimum/zero/negative values if allowed, all-equal, "
+                    "strictly increasing/decreasing, alternating, extreme small values) PLUS seeded random small cases "
+                    "using `random.Random(42)`.\n"
+                    "3. `def gen_large() -> str:` — returns ONE valid max-constraint input string respecting the "
+                    "problem's stated constraints (capped at <=120KB text) to detect O(N^2) TLE, RecursionError, or MemoryError.\n"
                     "If multiple valid outputs exist for the same input, ALSO define `def check_valid(inp: str, out: str) -> bool:`.\n"
                     "Return ONLY a single ```python code block with no commentary.\n\n"
                     f"{user_text[:12000]}"
                 ),
             }
         ]
-        sbody = _normalize_backend_body(orig_payload, backend=backend)
-        sbody["messages"] = stress_msgs
-        sbody["stream"] = False
-        sbody["temperature"] = 0.2
-        sbody["reasoning_effort"] = "medium"
-        orig_ctk = dict(orig_payload.get("chat_template_kwargs") or {})
-        sbody["chat_template_kwargs"] = {**orig_ctk, "enable_thinking": True, "reasoning_effort": "medium"}
-        sbody["reasoning_budget_tokens"] = 2048
-        sbody["thinking_token_budget"] = sbody["reasoning_budget_tokens"]
-        sbody["max_tokens"] = min(3584, max(2048, rem_budget // 2))
-        try:
-            st, raw, _ = _post_json(f"{backend.url}/v1/chat/completions", sbody)
-        except Exception:
-            return False, [], 0, None
+        # Prefer co-resident 72L backend for an architecturally independent brute-force oracle when available
+        has_72l = bool(router.loop_t3_backends) and any(b.healthy for b in router.loop_t3_backends)
+        oracle_esc: BackendState | None = (
+            router.select_backend(prefix_key or extract_prefix_key(orig_payload), pool=router.loop_t3_backends)
+            if has_72l
+            else None
+        )
+
+        def _call_oracle(target_b: BackendState) -> tuple[int, bytes]:
+            sbody = _normalize_backend_body(orig_payload, backend=target_b)
+            sbody["messages"] = stress_msgs
+            sbody["stream"] = False
+            sbody["temperature"] = 0.2
+            sbody["reasoning_effort"] = "medium"
+            orig_ctk = dict(orig_payload.get("chat_template_kwargs") or {})
+            sbody["chat_template_kwargs"] = {**orig_ctk, "enable_thinking": True, "reasoning_effort": "medium"}
+            sbody["reasoning_budget_tokens"] = 2048
+            sbody["thinking_token_budget"] = sbody["reasoning_budget_tokens"]
+            sbody["max_tokens"] = min(3584, max(1536, rem_budget // 2))
+            st_i, raw_i, _ = _post_json(f"{target_b.url}/v1/chat/completions", sbody)
+            return st_i, raw_i
+
+        st = 0
+        raw = b""
+        if oracle_esc is not None:
+            t_o = time.perf_counter()
+            o_ok = False
+            try:
+                st, raw = _call_oracle(oracle_esc)
+                if st == 200:
+                    o_ok = True
+                    oracle_backend_name = oracle_esc.name
+            except Exception:
+                st = 0
+            finally:
+                router.release_backend(oracle_esc, o_ok, (time.perf_counter() - t_o) * 1000.0)
         if st != 200:
-            return False, [], 0, None
+            try:
+                st, raw = _call_oracle(backend)
+                if st == 200:
+                    oracle_backend_name = backend.name
+            except Exception:
+                return empty_res, 0, None, None
+        if st != 200:
+            return empty_res, 0, None, None
         try:
             obj = json.loads(raw.decode("utf-8", "replace"))
             if not isinstance(obj, dict):
-                return False, [], 0, None
+                return empty_res, 0, None, oracle_backend_name
         except Exception:
-            return False, [], 0, None
+            return empty_res, 0, None, oracle_backend_name
         comp = int((obj.get("usage") or {}).get("completion_tokens", 0))
         txt = (((obj.get("choices") or [{}])[0]).get("message") or {}).get("content") or ""
         stress_code = _pick_candidate_python_code(txt)
         if not stress_code:
-            return False, [], comp, None
+            return empty_res, comp, None, oracle_backend_name
         try:
             ast.parse(stress_code)
         except SyntaxError:
-            return False, [], comp, None
+            return empty_res, comp, None, oracle_backend_name
 
     is_func_entry = bool(re.search(r"^\s*def\s+solution\s*\(", cand_code, re.M))
-    ran, issues = _run_sandboxed_competitive_stress(
+    sres = _run_sandboxed_competitive_stress_detailed(
         cand_code,
         stress_code,
         public_io,
         is_func_entry=is_func_entry,
-        timeout_s=5.0,
+        timeout_s=6.5,
+        per_case_timeout_s=1.5,
+        max_small_cases=50,
     )
-    if ran:
-        with router.lock:
+    with router.lock:
+        if sres.ran:
             router.stats["stress_test_checks"] += 1
-    return ran, issues, comp, stress_code
+        if cached_stress_code is None:
+            if sres.oracle_verified:
+                router.stats["stress_oracle_verified"] += 1
+            elif sres.oracle_discarded:
+                router.stats["stress_oracle_discarded"] += 1
+        if sres.counterexample_found:
+            router.stats["stress_counterexamples_caught"] += 1
+        if sres.tle_detected:
+            router.stats["stress_tle_caught"] += 1
+    return sres, comp, stress_code, oracle_backend_name
 
 
 
@@ -4039,6 +4592,7 @@ def run_best_of_n_consensus(
     """
     t0 = time.perf_counter()
     chosen_backends = router.select_diverse_backends(n, prefix_key, heterogeneous=True)
+    depth_schedule: list[str] = [b.depth_label for b in chosen_backends]
     used_depths: list[str] = []
     orig_temp = orig_payload.get("temperature")
     ctk = orig_payload.get("chat_template_kwargs") if isinstance(orig_payload.get("chat_template_kwargs"), dict) else {}
@@ -4131,9 +4685,13 @@ def run_best_of_n_consensus(
         return last_err
 
     is_heterogeneous = len(set(used_depths)) > 1
-    if is_heterogeneous:
+    is_triple_depth = len(set(used_depths)) >= 3
+    if is_heterogeneous or is_triple_depth:
         with router.lock:
-            router.stats["heterogeneous_best_of_n"] += 1
+            if is_heterogeneous:
+                router.stats["heterogeneous_best_of_n"] += 1
+            if is_triple_depth:
+                router.stats["triple_depth_best_of_n"] += 1
 
     contents: list[str] = []
     reasonings: list[str] = []
@@ -4175,6 +4733,8 @@ def run_best_of_n_consensus(
                 "consensus": top_ans,
                 "agreement": f"{top_cnt}/{len(candidates)}",
                 "heterogeneous_ensemble": is_heterogeneous,
+                "triple_depth_ensemble": is_triple_depth,
+                "depth_schedule": depth_schedule,
                 "heterogeneous_depths": used_depths,
                 "total_ms": round((time.perf_counter() - t0) * 1000.0, 1),
             }
@@ -4261,6 +4821,8 @@ def run_best_of_n_consensus(
                         "boundary_inputs": len(boundary_calls),
                         "agreement": f"{top_scnt}/{len(candidates)}",
                         "heterogeneous_ensemble": is_heterogeneous,
+                        "triple_depth_ensemble": is_triple_depth,
+                        "depth_schedule": depth_schedule,
                         "heterogeneous_depths": used_depths,
                         "total_ms": round((time.perf_counter() - t0) * 1000.0, 1),
                     }
@@ -4299,6 +4861,8 @@ def run_best_of_n_consensus(
             "valid_candidates": len(candidates),
             "mode": "unanimous",
             "heterogeneous_ensemble": is_heterogeneous,
+            "triple_depth_ensemble": is_triple_depth,
+            "depth_schedule": depth_schedule,
             "heterogeneous_depths": used_depths,
             "total_ms": round((time.perf_counter() - t0) * 1000.0, 1),
         }
@@ -4436,6 +5000,8 @@ def run_best_of_n_consensus(
                     "boundary_inputs": len(boundary_calls),
                     "disagreements": len(disagreement_lines),
                     "heterogeneous_ensemble": is_heterogeneous,
+                    "triple_depth_ensemble": is_triple_depth,
+                    "depth_schedule": depth_schedule,
                     "heterogeneous_depths": used_depths,
                     "total_ms": round((time.perf_counter() - t0) * 1000.0, 1),
                 }
@@ -4469,6 +5035,8 @@ def run_best_of_n_consensus(
         "valid_candidates": len(candidates),
         "mode": "fallback_clean",
         "heterogeneous_ensemble": is_heterogeneous,
+        "triple_depth_ensemble": is_triple_depth,
+        "depth_schedule": depth_schedule,
         "heterogeneous_depths": used_depths,
         "total_ms": round((time.perf_counter() - t0) * 1000.0, 1),
     }
@@ -4770,8 +5338,19 @@ def _run_r5_bounded_verification(
             "math_verified_repaired": math_rep,
             "constraint_repaired": cons_rep,
             "edge_case_repaired": edge_rep,
+            "stress_test_checked": stress_checked,
             "stress_test_repaired": stress_rep,
+            "stress_oracle_verified": stress_oracle_verified,
+            "stress_oracle_discarded": stress_oracle_discarded,
+            "stress_small_cases_run": stress_small_cases_run,
+            "stress_counterexample_found": stress_counterexample_found,
+            "stress_tle_detected": stress_tle_detected,
+            "stress_oracle_backend": stress_oracle_backend,
             "backend": backend.name,
+            "escalated_56l": used_56l,
+            "escalated_72l": used_72l,
+            "attempt_backends": attempt_backends,
+            "attempt_depths": attempt_depths,
             "total_ms": round((time.perf_counter() - t0) * 1000.0, 1),
         }
         return 200, out_r
@@ -4790,12 +5369,26 @@ def _run_r5_bounded_verification(
     constraint_repaired = False
     edge_repaired = False
     stress_repaired = False
+    stress_checked = False
+    stress_oracle_verified = False
+    stress_oracle_discarded = False
+    stress_small_cases_run = 0
+    stress_counterexample_found = False
+    stress_tle_detected = False
+    stress_oracle_backend: str | None = None
     diff_checked = False
     cached_stress_code: str | None = None
     stress_gen_attempted = False
+    used_56l = False
+    used_72l = False
+    attempt_backends: list[str] = [backend.name]
+    attempt_depths: list[str] = [backend.depth_label]
+    r5_prefix_key = extract_prefix_key(orig_payload)
 
     def _run_extra_checks(cand_txt: str, cand_vr: CodeVerifyResult, cand_ast: list[str]) -> list[str]:
         nonlocal tot_comp, diff_checked, cached_stress_code, stress_gen_attempted
+        nonlocal stress_checked, stress_oracle_verified, stress_oracle_discarded
+        nonlocal stress_small_cases_run, stress_counterexample_found, stress_tle_detected, stress_oracle_backend
         if cand_ast or cand_vr.self_contained_issues:
             return []
         if cand_vr.ran and cand_vr.total > 0 and cand_vr.passed < cand_vr.total:
@@ -4849,10 +5442,18 @@ def _run_r5_bounded_verification(
                     if len(diffs) >= 5:
                         break
             return diffs
-        if is_comp_algo and orig_max >= 16384:
+        # Bounded competitive differential + stress gate:
+        # Default ON for `-r5` when a `stdin_stdout` prompt has <= 3 sample tests (any max_tokens) OR
+        # for any competitive problem with max_tokens >= 16384; strictly bounded to max 1 stress synthesis call!
+        want_stress_gate = (
+            is_comp_algo
+            and orig_payload.get("stress_verify") is not False
+            and ((cand_vr.kind == "stdin_stdout" and 0 < cand_vr.total <= 3) or orig_max >= 16384)
+        )
+        if want_stress_gate:
             if not stress_gen_attempted or cached_stress_code:
                 stress_gen_attempted = True
-                _, s_issues, s_comp, new_stress_code = _synthesize_and_run_competitive_stress_test(
+                sres, s_comp, new_stress_code, o_bname = _synthesize_and_run_competitive_stress_test(
                     router,
                     backend,
                     orig_payload,
@@ -4861,11 +5462,26 @@ def _run_r5_bounded_verification(
                     cand_vr,
                     rem_budget=_rem(),
                     cached_stress_code=cached_stress_code,
+                    prefix_key=r5_prefix_key,
                 )
                 tot_comp += s_comp
+                if o_bname and not stress_oracle_backend:
+                    stress_oracle_backend = o_bname
+                if sres.ran:
+                    stress_checked = True
+                if sres.oracle_verified:
+                    stress_oracle_verified = True
+                if sres.oracle_discarded:
+                    stress_oracle_discarded = True
+                if sres.small_cases_run > stress_small_cases_run:
+                    stress_small_cases_run = sres.small_cases_run
+                if sres.counterexample_found:
+                    stress_counterexample_found = True
+                if sres.tle_detected:
+                    stress_tle_detected = True
                 if new_stress_code:
                     cached_stress_code = new_stress_code
-                return s_issues
+                return sres.issues
         return []
 
     p1_base_clean = (
@@ -4934,21 +5550,43 @@ def _run_r5_bounded_verification(
             and not (cur_code.self_contained_issues and cur_code.passed == cur_code.total)
         )
 
-        if not use_fresh_restart:
-            req_body = _build_pass2_body(
-                orig_payload,
-                cur_content,
-                reasoning1 if attempt == 2 else "",
-                code_verify=cur_code if (cur_code.ran or cur_code.self_contained_issues) else None,
-                constraint_issues=cur_cons or None,
-                extra_diagnostics=cur_extra or None,
-                math_verify=cur_math if cur_math.issues else None,
-                budget_cap=cap_for_attempt,
-                backend=backend,
-            )
-            if attempt >= 4 and (cur_code.passed < cur_code.total or cur_extra or cur_math.issues):
-                req_body["temperature"] = 0.65
-        else:
+        # Co-resident architectural depth escalation ladder:
+        # Attempt 1 ran on fast 40L (zero latency penalty when Attempt 1 passes tests).
+        # - Triple-depth (`56L T=2` + `72L T=3` both healthy): [40L, 56L, 72L, 72L, 72L]
+        # - Dual-depth (`72L T=3` only):                        [40L, 72L, 72L, 40L, 72L]
+        # - Dual-depth (`56L T=2` only):                        [40L, 56L, 56L, 40L, 56L]
+        # Gracefully falls back to base 40L on any transient error!
+        has_56l = bool(router.loop_t2_backends) and any(b.healthy for b in router.loop_t2_backends)
+        has_72l = bool(router.loop_t3_backends) and any(b.healthy for b in router.loop_t3_backends)
+        esc_pool: list[BackendState] | None = None
+        if has_56l and has_72l:
+            esc_pool = router.loop_t2_backends if attempt == 2 else router.loop_t3_backends
+        elif has_72l and attempt in (2, 3, 5):
+            esc_pool = router.loop_t3_backends
+        elif has_56l and attempt in (2, 3, 5):
+            esc_pool = router.loop_t2_backends
+        esc_backend: BackendState | None = None
+        attempt_backend = backend
+        if esc_pool is not None:
+            esc_backend = router.select_backend(r5_prefix_key, pool=esc_pool)
+            attempt_backend = esc_backend
+
+        def _build_attempt_body(target_b: BackendState) -> dict[str, Any]:
+            if not use_fresh_restart:
+                rb = _build_pass2_body(
+                    orig_payload,
+                    cur_content,
+                    reasoning1 if attempt == 2 else "",
+                    code_verify=cur_code if (cur_code.ran or cur_code.self_contained_issues) else None,
+                    constraint_issues=cur_cons or None,
+                    extra_diagnostics=cur_extra or None,
+                    math_verify=cur_math if cur_math.issues else None,
+                    budget_cap=cap_for_attempt,
+                    backend=target_b,
+                )
+                if attempt >= 4 and (cur_code.passed < cur_code.total or cur_extra or cur_math.issues):
+                    rb["temperature"] = 0.65
+                return rb
             diag_parts: list[str] = []
             if cur_ast:
                 diag_parts.append(f"Static AST error: {'; '.join(cur_ast[:3])}")
@@ -4977,32 +5615,69 @@ def _run_r5_bounded_verification(
                     "Return ONLY the final answer in the exact format originally requested."
                 ),
             })
-            req_body = _normalize_backend_body(orig_payload, backend=backend)
-            req_body["messages"] = fresh_msgs
-            req_body["stream"] = False
-            req_body["temperature"] = 0.70 if attempt == 3 else 0.85
-            req_body["seed"] = 42 + attempt * 997
+            rb = _normalize_backend_body(orig_payload, backend=target_b)
+            rb["messages"] = fresh_msgs
+            rb["stream"] = False
+            rb["temperature"] = 0.70 if attempt == 3 else 0.85
+            rb["seed"] = 42 + attempt * 997
             r_eff = "xhigh" if orig_max >= 32768 else "high"
-            req_body["reasoning_effort"] = r_eff
-            req_body["chat_template_kwargs"] = {**orig_ctk, "enable_thinking": True, "reasoning_effort": r_eff}
-            req_body["max_tokens"] = cap_for_attempt
+            rb["reasoning_effort"] = r_eff
+            rb["chat_template_kwargs"] = {**orig_ctk, "enable_thinking": True, "reasoning_effort": r_eff}
+            rb["max_tokens"] = cap_for_attempt
             b_tok = max(1024, cap_for_attempt - 4096)
-            req_body["reasoning_budget_tokens"] = b_tok
-            req_body["thinking_token_budget"] = b_tok
+            rb["reasoning_budget_tokens"] = b_tok
+            rb["thinking_token_budget"] = b_tok
+            return rb
 
-        try:
-            st_k, raw_k, _ = _post_json(f"{backend.url}/v1/chat/completions", req_body)
-        except Exception:
+        resp_k: dict[str, Any] | None = None
+        t_att = time.perf_counter()
+        if esc_backend is not None:
+            esc_ok = False
+            try:
+                req_body = _build_attempt_body(esc_backend)
+                st_k, raw_k, _ = _post_json(f"{esc_backend.url}/v1/chat/completions", req_body)
+                if st_k == 200:
+                    parsed_k = json.loads(raw_k.decode("utf-8", "replace"))
+                    if isinstance(parsed_k, dict):
+                        resp_k = _maybe_recover_response(router, esc_backend, orig_payload, parsed_k)
+                        esc_ok = True
+                        if esc_backend.depth_label == "56L":
+                            used_56l = True
+                        elif esc_backend.depth_label == "72L" and not used_72l:
+                            used_72l = True
+                            with router.lock:
+                                router.stats["r5_72l_escalations"] += 1
+            except Exception:
+                resp_k = None
+            finally:
+                router.release_backend(esc_backend, esc_ok, (time.perf_counter() - t_att) * 1000.0)
+            if resp_k is None:
+                # Graceful fallback to base 40L backend if 72L call failed transiently
+                attempt_backend = backend
+                try:
+                    req_body = _build_attempt_body(backend)
+                    st_k, raw_k, _ = _post_json(f"{backend.url}/v1/chat/completions", req_body)
+                    if st_k == 200:
+                        parsed_k = json.loads(raw_k.decode("utf-8", "replace"))
+                        if isinstance(parsed_k, dict):
+                            resp_k = _maybe_recover_response(router, backend, orig_payload, parsed_k)
+                except Exception:
+                    resp_k = None
+        else:
+            try:
+                req_body = _build_attempt_body(backend)
+                st_k, raw_k, _ = _post_json(f"{backend.url}/v1/chat/completions", req_body)
+                if st_k == 200:
+                    parsed_k = json.loads(raw_k.decode("utf-8", "replace"))
+                    if isinstance(parsed_k, dict):
+                        resp_k = _maybe_recover_response(router, backend, orig_payload, parsed_k)
+            except Exception:
+                resp_k = None
+
+        if resp_k is None:
             break
-        if st_k != 200:
-            break
-        try:
-            resp_k = json.loads(raw_k.decode("utf-8", "replace"))
-            if not isinstance(resp_k, dict):
-                break
-        except Exception:
-            break
-        resp_k = _maybe_recover_response(router, backend, orig_payload, resp_k)
+        attempt_backends.append(attempt_backend.name)
+        attempt_depths.append(attempt_backend.depth_label)
 
         passes_executed = attempt
         tot_comp += int((resp_k.get("usage") or {}).get("completion_tokens", 0))
@@ -5561,7 +6236,8 @@ def make_handler(router: M5Qwen4Router):
                     "base_backends": [b.url for b in router.backends],
                     "loop_t2_backends": [b.url for b in router.loop_t2_backends],
                     "loop_t3_backends": [b.url for b in router.loop_t3_backends],
-                    "heterogeneous_ready": bool(router.backends and router.loop_t3_backends),
+                    "heterogeneous_ready": bool(router.backends and (router.loop_t2_backends or router.loop_t3_backends)),
+                    "triple_depth_ready": router.is_triple_depth_ready(),
                 })
                 return
             if req_path == "/v1/models":
@@ -5595,7 +6271,8 @@ def make_handler(router: M5Qwen4Router):
                     "r5_alias": R5_MODEL_NAME,
                     "auto_alias": AUTO_MODEL_NAME,
                     "best4_alias": BEST4_MODEL_NAME,
-                    "heterogeneous_ready": bool(router.backends and router.loop_t3_backends),
+                    "heterogeneous_ready": bool(router.backends and (router.loop_t2_backends or router.loop_t3_backends)),
+                    "triple_depth_ready": router.is_triple_depth_ready(),
                     "backends": health,
                     "stats": st,
                     "dreaming_hints": hints,
@@ -5945,6 +6622,7 @@ def make_handler(router: M5Qwen4Router):
                                                     extract_user_text(payload), auto_tcs, payload.get("tools") or []
                                                 )
                                                 if risks:
+                                                    allow_sw = any("Alternative tool candidate" in r for r in risks)
                                                     j_auto, did_auto_repair, _ = _audit_tool_calls_once(
                                                         router,
                                                         backend,
@@ -5953,6 +6631,7 @@ def make_handler(router: M5Qwen4Router):
                                                         risks,
                                                         preserve_call_count=preserve_cnt,
                                                         allow_refusal=allow_ref,
+                                                        allow_tool_switch=allow_sw,
                                                     )
                                                     if did_auto_repair:
                                                         repair_kind = "tool_audit"
@@ -6089,12 +6768,28 @@ def main(argv: list[str] | None = None) -> int:
         math_verify_default=args.math_verify,
     )
     router.check_health_all()
+
+    def _bg_health_monitor() -> None:
+        while True:
+            time.sleep(10.0)
+            try:
+                with router.lock:
+                    needs_reprobe = any(
+                        not b.healthy
+                        for b in (list(router.backends) + list(router.loop_t2_backends) + list(router.loop_t3_backends))
+                    )
+                if needs_reprobe:
+                    router.check_health_all()
+            except Exception:
+                pass
+
+    threading.Thread(target=_bg_health_monitor, daemon=True, name="router-health-monitor").start()
     srv = HighConcHTTPServer((args.host, args.port), make_handler(router))
     print(f"Qwen4 M5 Ultra Frontier Router listening on http://{args.host}:{args.port}", flush=True)
     print(f"  40L base d=1   : {[b.url for b in router.backends]}", flush=True)
     print(f"  56L T=2 neural : {[b.url for b in router.loop_t2_backends] or 'none (fallback to KV-hot verify)'}", flush=True)
     print(f"  72L T=3 neural : {[b.url for b in router.loop_t3_backends] or 'none (40L-only -best4 fallback)'}", flush=True)
-    print(f"  heterogeneous  : {'ENABLED (40L + 72L in -best4)' if router.loop_t3_backends else '40L-only'}", flush=True)
+    print(f"  heterogeneous  : {'ENABLED (40L + 72L in -best4 & -r5)' if router.loop_t3_backends else '40L-only'}", flush=True)
     print(f"  answer_room    : {router.answer_room} tokens (ThinkingLoopGuard={'ON' if router.enable_loop_guard else 'OFF'})", flush=True)
     try:
         srv.serve_forever()

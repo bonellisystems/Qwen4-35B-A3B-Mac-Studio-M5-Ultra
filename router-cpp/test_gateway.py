@@ -311,9 +311,7 @@ async def run_async_mock_sse_server(port: int, chunks: int):
     return srv
 
 
-async def stress_256_sse():
-    chunks_per_stream = 200
-    n_streams = 256
+async def stress_concurrent_sse(n_streams: int, chunks_per_stream: int, test_label: str):
     bports = [free_port() for _ in range(4)]
     srvs = [await run_async_mock_sse_server(p, chunks_per_stream) for p in bports]
     gw, port = start_gateway([f"http://127.0.0.1:{p}" for p in bports], ["--no-affinity"])
@@ -354,18 +352,30 @@ async def stress_256_sse():
         conn.request("GET", "/metrics")
         m = json.loads(conn.getresponse().read())
         conn.close()
+        assert m["error_requests"] == 0, f"expected 0 errors, got {m}"
+        assert m["max_pool_per_backend"] >= 1024, f"expected >=1024 default pool, got {m}"
+        assert m["fd_limit"] >= 4096, f"expected >=4096 fd limit, got {m}"
         p50 = ttfbs[len(ttfbs) // 2]
         p95 = ttfbs[int(len(ttfbs) * 0.95)]
         p99 = ttfbs[int(len(ttfbs) * 0.99)]
         print(
-            f"  [PASS] test_7_256_concurrent_sse_stress: {n_streams}/256 OK, "
+            f"  [PASS] {test_label}: {n_streams}/{n_streams} OK (0 errors), "
             f"{total_events:,} SSE chunks in {wall:.3f}s = {rate:,.1f} SSE/s, "
-            f"TTFB p50={p50:.2f}ms p95={p95:.2f}ms p99={p99:.2f}ms, RSS={m['rss_mib']:.2f} MiB"
+            f"TTFB p50={p50:.2f}ms p95={p95:.2f}ms p99={p99:.2f}ms, "
+            f"RSS={m['rss_mib']:.2f} MiB, fd_limit={m['fd_limit']}, max_pool={m['max_pool_per_backend']}"
         )
     finally:
         gw.terminate(); gw.wait(timeout=3)
         for s in srvs:
             s.close()
+
+
+async def stress_256_sse():
+    await stress_concurrent_sse(256, 200, "test_7_256_concurrent_sse_stress")
+
+
+async def stress_640_sse():
+    await stress_concurrent_sse(640, 80, "test_10_640_concurrent_sse_stress")
 
 
 def test_8_fallback_py_routing():
@@ -494,11 +504,17 @@ def test_9_sim_compact_preserves_last_2_failing_tools():
 
 def main():
     soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
-    target = min(8192, hard) if hard != resource.RLIM_INFINITY else 8192
-    if soft < target:
-        resource.setrlimit(resource.RLIMIT_NOFILE, (target, hard))
+    for want in (16384, 10240, 8192):
+        target = min(want, hard) if hard != resource.RLIM_INFINITY else want
+        if soft >= target:
+            break
+        try:
+            resource.setrlimit(resource.RLIMIT_NOFILE, (target, hard))
+            break
+        except ValueError:
+            continue
     assert GATEWAY_BIN.exists(), f"missing binary: {GATEWAY_BIN}"
-    print("Running Zero-GIL C++20 kqueue gateway tests (9/9)...")
+    print("Running Zero-GIL C++20 kqueue gateway tests (10/10)...")
     test_1_health_and_metrics()
     test_2_json_and_keepalive_reuse()
     test_3_streaming_sse()
@@ -508,7 +524,8 @@ def main():
     asyncio.run(stress_256_sse())
     test_8_fallback_py_routing()
     test_9_sim_compact_preserves_last_2_failing_tools()
-    print("ALL 9/9 GATEWAY TESTS PASSED!")
+    asyncio.run(stress_640_sse())
+    print("ALL 10/10 GATEWAY TESTS PASSED!")
 
 
 if __name__ == "__main__":

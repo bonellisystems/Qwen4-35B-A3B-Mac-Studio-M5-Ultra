@@ -46,7 +46,7 @@ const hasFlag = (k) => argv.includes(k);
 
 const renderOnlyDir = getArg('--render-only', null);
 const totalWorlds = Number(getArg('--worlds', '280'));
-const gridCols = Number(getArg('--cols', totalWorlds === 280 ? '20' : totalWorlds === 256 ? '16' : totalWorlds === 128 ? '16' : totalWorlds === 64 ? '8' : '4'));
+const gridCols = Number(getArg('--cols', totalWorlds === 576 ? '24' : totalWorlds === 280 ? '20' : totalWorlds === 256 ? '16' : totalWorlds === 128 ? '16' : totalWorlds === 64 ? '8' : '4'));
 const gridRows = Number(getArg('--rows', String(Math.ceil(totalWorlds / gridCols))));
 const upstreamUrl = (getArg('--upstream', 'http://127.0.0.1:18891')).replace(/\/+$/, '');
 const modelId = getArg('--model', 'Qwen/Qwen4-35B-A3B');
@@ -55,7 +55,7 @@ const maxTurns = Number(getArg('--max-turns', '10'));
 const maxTokens = Number(getArg('--max-tokens', '16384'));
 const temperature = getArg('--temperature', '0.6');
 const spawnStaggerMs = Number(getArg('--spawn-stagger-ms', '25'));
-const quantLabel = getArg('--quant-label', '8-bit AF8G64 · 1× M5 Ultra (512 GiB · 1.2 TB/s)');
+const quantLabel = getArg('--quant-label', '8-bit PLAIN8 · Wave 20 · 1× M5 Ultra (512 GiB · 1.2 TB/s)');
 const outDir = path.resolve(getArg('--out-dir', path.join(HOME, 'Qwen4-35B-A3B-Mac-Studio-M5-Ultra', 'media', 'voxel-race')));
 const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
 const runName = getArg('--name', `qwen4-35b-a3b-af8g64-m5u-${totalWorlds}w-${stamp}`);
@@ -88,7 +88,7 @@ const fmtInt = (n) => (n != null && isFinite(n) ? Math.round(n).toLocaleString('
 // ------------------------------------------------------------------ Metering Proxy
 function startMeteringProxy(lanesState, upstream) {
   const parsedUpstream = new URL(upstream);
-  const agent = new http.Agent({ keepAlive: true, maxSockets: 512, maxFreeSockets: 512, timeout: 0 });
+  const agent = new http.Agent({ keepAlive: true, maxSockets: 1024, maxFreeSockets: 1024, timeout: 0 });
 
   // Sliding 1-second output token event ring for true live aggregate tok/s
   const tokEvents = []; // { t: ms, n: tokens }
@@ -705,16 +705,16 @@ async function renderContactSheet(results, outPngPath) {
       display: grid;
       grid-template-columns: repeat(${cols}, minmax(0, 1fr));
       grid-template-rows: repeat(${rows}, minmax(0, 1fr));
-      gap: 7px;
+      gap: ${cols >= 24 ? 4 : 7}px;
       min-height: 0;
     }
-    .tile { display: flex; flex-direction: column; background: #0e1420; border: 1px solid #1d2738; border-radius: 5px; overflow: hidden; min-height: 0; }
+    .tile { display: flex; flex-direction: column; background: #0e1420; border: 1px solid #1d2738; border-radius: ${cols >= 24 ? 3 : 5}px; overflow: hidden; min-height: 0; }
     .shot { flex: 1; background: #05080e; overflow: hidden; min-height: 0; }
     .shot img { width: 100%; height: 100%; object-fit: cover; display: block; }
-    .empty { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; color: #50607a; font-size: 14px; }
-    .meta { display: flex; justify-content: space-between; align-items: center; padding: 3px 6px; background: #0b1019; font-size: 12px; font-weight: 700; letter-spacing: 0.02em; white-space: nowrap; }
-    .name { color: #dce6f5; display: flex; align-items: center; gap: 5px; overflow: hidden; text-overflow: ellipsis; }
-    .dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+    .empty { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; color: #50607a; font-size: ${cols >= 24 ? 10 : 14}px; }
+    .meta { display: flex; justify-content: space-between; align-items: center; padding: ${cols >= 24 ? '2px 4px' : '3px 6px'}; background: #0b1019; font-size: ${cols >= 24 ? 9 : 12}px; font-weight: 700; letter-spacing: 0.02em; white-space: nowrap; }
+    .name { color: #dce6f5; display: flex; align-items: center; gap: ${cols >= 24 ? 3 : 5}px; overflow: hidden; text-overflow: ellipsis; }
+    .dot { width: ${cols >= 24 ? 5 : 7}px; height: ${cols >= 24 ? 5 : 7}px; border-radius: 50%; flex: none; }
     .stat { color: #7f91ad; font-variant-numeric: tabular-nums; }
     .ftr { display: flex; justify-content: space-between; align-items: center; font-size: 18px; color: #7c8ca6; padding: 0 4px; }
     .ftr b { color: #cbd8eb; }
@@ -734,8 +734,8 @@ async function renderContactSheet(results, outPngPath) {
     </div>
     <div class="grid">${tilesHtml}</div>
     <div class="ftr">
-      <div>ciru-ai/voxel-race · <b>${results.totalWorlds} Parallel Agents</b> (Verified MAX SLO: +24 threads over 4× DGX Sparks) · ${fmtInt(results.totalToolCalls)} tool calls · ${(results.totalHtmlBytes / (1024 * 1024)).toFixed(2)} MB HTML · 0.00M swap</div>
-      <div>bonellisystems · <b>Qwen4-35B-A3B (8-bit AF8G64)</b> · Single Mac Studio M5 Ultra (512 GiB)</div>
+      <div>ciru-ai/voxel-race · <b>${results.totalWorlds} Parallel Agents</b> (Wave 20 Verified 576 MAX SLO · 2.25× 4× DGX Sparks) · ${fmtInt(results.totalToolCalls)} tool calls · ${(results.totalHtmlBytes / (1024 * 1024)).toFixed(2)} MB HTML · 0.00M swap</div>
+      <div>bonellisystems · <b>Qwen4-35B-A3B (8-bit PLAIN8)</b> · Single Mac Studio M5 Ultra (512 GiB)</div>
     </div>
   </div></body></html>`;
 
@@ -1141,7 +1141,7 @@ async function renderSocialMp4(results, sheetPngPath, outMp4Path) {
 
       const rows = [
         ['Concurrent Worlds', D.okWorlds + ' / ' + D.totalWorlds + ' OK', '#4ff2a8'],
-        ['Weight Precision', '8-bit AF8G64 (2× NVFP4)', '#54d6ff'],
+        ['Weight Precision', '8-bit PLAIN8 (2× NVFP4)', '#54d6ff'],
         ['Total Wall Time', fmtMinSec(D.wallSeconds), '#ffffff'],
         ['Peak Aggregate', fmtInt(D.peakAggTps) + ' tok/s', '#a88bff'],
         ['End-to-End Avg', fmtInt(D.avgAggTps) + ' tok/s', '#4ff2a8'],
@@ -1195,7 +1195,7 @@ async function renderSocialMp4(results, sheetPngPath, outMp4Path) {
       ctx.font = '600 20px -apple-system, BlinkMacSystemFont, sans-serif';
       ctx.fillStyle = '#8fa1bc';
       ctx.fillText(
-        'Qwen4-35B-A3B · Single Apple Mac Studio M5 Ultra (512 GiB · 1.2 TB/s · 8-bit AF8G64 · bonelli-splash-m5) vs NVIDIA DGX Spark Cluster (4-bit NVFP4)',
+        'Qwen4-35B-A3B · Single Apple Mac Studio M5 Ultra (512 GiB · 1.2 TB/s · 8-bit PLAIN8 · bonelli-splash-m5 Wave 20) vs NVIDIA DGX Spark Cluster (4-bit NVFP4)',
         cx + 56, cy + 122,
       );
 
@@ -1254,9 +1254,9 @@ async function renderSocialMp4(results, sheetPngPath, outMp4Path) {
         {
           hi: true,
           vals: [
-            '1× Mac Studio M5 Ultra (bonelli-splash-m5)',
-            '8-bit AF8G64',
-            '280 thr',
+            '1× Mac Studio M5 Ultra (bonelli-splash-m5 W20)',
+            '8-bit PLAIN8',
+            '576 thr',
             D.okWorlds + '/' + D.totalWorlds,
             fmtMinSec(D.wallSeconds),
             fmtInt(D.avgAggTps) + ' t/s',

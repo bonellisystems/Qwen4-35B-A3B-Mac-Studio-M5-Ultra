@@ -1,0 +1,302 @@
+{
+  "schema": "openllms-iq-standard/1.0",
+  "id": "mac-studio-m5-ultra-wave20-best4-triple-depth-fb59b08e-t1",
+  "machine_id": "mac-studio-m5-ultra",
+  "date": "2026-12-15",
+  "started_at": "2026-12-15T02:00:13Z",
+  "finished_at": "2026-12-15T08:05:01Z",
+  "tier": 1,
+  "seed": 20261202,
+  "model": "qwen4-35b-a3b-best4",
+  "label": "wave20-best4-triple-depth-fb59b08e",
+  "pack": "bonelli/Qwen4-35B-A3B-M5-PLAIN8 (Wave 20O Triple-Depth 40L+56L+72L Looped v2.2 omega=0.05 -best4)",
+  "engine": "bonelli-splash-m5 @ fb59b08e + qwen4_m5_router (Triple-Depth 40L+56L+72L v2.2)",
+  "effort": "xhigh",
+  "harness": "inspect_ai 0.3.294 + inspect_evals 0.30.0",
+  "serving_config": {
+    "concurrency": 8,
+    "temperature": "server-default",
+    "top_p": "server-default",
+    "max_tokens": 73728
+  },
+  "summary": {
+    "composite_index": 91.29,
+    "n_pillars": 3,
+    "n_samples": 458,
+    "humaneval_rush_score_pct": null,
+    "humaneval_rush_wall_s": null,
+    "humaneval_rush_tps": null,
+    "wall_clock_s": 21887.45,
+    "overall_comp_tps": 291.8,
+    "prompt_tokens": 128504,
+    "completion_tokens": 6387715,
+    "reasoning_tokens": 0,
+    "avg_completion_tokens": 13947.0,
+    "total_tokens": 6516219,
+    "dsml_leaks": 0,
+    "dsml_leak_rate_pct": 0.0,
+    "empty_replies": 0,
+    "truncations": 0,
+    "token_limit_kills": 0,
+    "sample_errors": 2
+  },
+  "pillars": {
+    "aime_25_26": {
+      "pillar": "Competition Math",
+      "score_pct": 100.0,
+      "n": 60,
+      "wall_clock_s": 12900.0,
+      "components": [
+        "aime2025",
+        "aime2026"
+      ]
+    },
+    "gpqa_diamond": {
+      "pillar": "Graduate STEM",
+      "score_pct": 88.38,
+      "n": 198,
+      "wall_clock_s": 21886.0,
+      "components": [
+        "gpqa_diamond"
+      ]
+    },
+    "mmlu_pro": {
+      "pillar": "Broad Knowledge",
+      "score_pct": 85.5,
+      "n": 200,
+      "wall_clock_s": 16560.0,
+      "components": [
+        "mmlu_pro"
+      ]
+    }
+  },
+  "benchmarks": [
+    {
+      "id": "aime2025",
+      "pillar": "Competition Math",
+      "pillar_group": "aime_25_26",
+      "name": "AIME 2025 (30)",
+      "status": "success",
+      "n_target": 30,
+      "n_scored": 30,
+      "score_pct": 100.0,
+      "stderr_pct": 0.0,
+      "wall_clock_s": 12900.0,
+      "agg_completion_tps": 61.4,
+      "prompt_tokens": 8622,
+      "completion_tokens": 791961,
+      "reasoning_tokens": 0,
+      "avg_completion_tokens": 26398.7,
+      "total_tokens": 800583,
+      "dsml_leaks": 0,
+      "empty_replies": 0,
+      "truncations": 0,
+      "token_limit_kills": 0,
+      "sample_errors": 1,
+      "metrics": {
+        "accuracy": 100.0,
+        "aime_scorer.accuracy": 100.0,
+        "stderr": 0.0,
+        "aime_scorer.stderr": 0.0
+      }
+    },
+    {
+      "id": "aime2026",
+      "pillar": "Competition Math",
+      "pillar_group": "aime_25_26",
+      "name": "AIME 2026 (30)",
+      "status": "success",
+      "n_target": 30,
+      "n_scored": 30,
+      "score_pct": 100.0,
+      "stderr_pct": 0.0,
+      "wall_clock_s": 12340.0,
+      "agg_completion_tps": 66.7,
+      "prompt_tokens": 6988,
+      "completion_tokens": 822694,
+      "reasoning_tokens": 0,
+      "avg_completion_tokens": 27423.1,
+      "total_tokens": 829682,
+      "dsml_leaks": 0,
+      "empty_replies": 0,
+      "truncations": 0,
+      "token_limit_kills": 0,
+      "sample_errors": 1,
+      "metrics": {
+        "accuracy": 100.0,
+        "aime_scorer.accuracy": 100.0,
+        "stderr": 0.0,
+        "aime_scorer.stderr": 0.0
+      }
+    },
+    {
+      "id": "gpqa_diamond",
+      "pillar": "Graduate STEM",
+      "pillar_group": "gpqa_diamond",
+      "name": "GPQA Diamond (198)",
+      "status": "success",
+      "n_target": 198,
+      "n_scored": 198,
+      "score_pct": 88.38,
+      "stderr_pct": 2.28,
+      "wall_clock_s": 21886.0,
+      "agg_completion_tps": 174.3,
+      "prompt_tokens": 56846,
+      "completion_tokens": 3813907,
+      "reasoning_tokens": 0,
+      "avg_completion_tokens": 19262.2,
+      "total_tokens": 3870753,
+      "dsml_leaks": 0,
+      "empty_replies": 0,
+      "truncations": 0,
+      "token_limit_kills": 0,
+      "sample_errors": 0,
+      "metrics": {
+        "accuracy": 88.38,
+        "choice.accuracy": 88.38,
+        "stderr": 2.28,
+        "choice.stderr": 2.28
+      }
+    },
+    {
+      "id": "mmlu_pro",
+      "pillar": "Broad Knowledge",
+      "pillar_group": "mmlu_pro",
+      "name": "MMLU-Pro (200 stratified)",
+      "status": "success",
+      "n_target": 200,
+      "n_scored": 200,
+      "score_pct": 85.5,
+      "stderr_pct": 2.5,
+      "wall_clock_s": 16560.0,
+      "agg_completion_tps": 57.9,
+      "prompt_tokens": 56048,
+      "completion_tokens": 959153,
+      "reasoning_tokens": 0,
+      "avg_completion_tokens": 4795.8,
+      "total_tokens": 1015201,
+      "dsml_leaks": 0,
+      "empty_replies": 0,
+      "truncations": 0,
+      "token_limit_kills": 0,
+      "sample_errors": 0,
+      "metrics": {
+        "accuracy": 85.5,
+        "choice.accuracy": 85.5,
+        "stderr": 2.5,
+        "choice.stderr": 2.5
+      },
+      "breakdown": {
+        "biology": {
+          "n": 15,
+          "correct": 15,
+          "pct": 100.0
+        },
+        "business": {
+          "n": 15,
+          "correct": 13,
+          "pct": 86.67
+        },
+        "chemistry": {
+          "n": 15,
+          "correct": 14,
+          "pct": 93.33
+        },
+        "computer science": {
+          "n": 15,
+          "correct": 11,
+          "pct": 73.33
+        },
+        "economics": {
+          "n": 14,
+          "correct": 14,
+          "pct": 100.0
+        },
+        "engineering": {
+          "n": 14,
+          "correct": 11,
+          "pct": 78.57
+        },
+        "health": {
+          "n": 14,
+          "correct": 10,
+          "pct": 71.43
+        },
+        "history": {
+          "n": 14,
+          "correct": 11,
+          "pct": 78.57
+        },
+        "law": {
+          "n": 14,
+          "correct": 10,
+          "pct": 71.43
+        },
+        "math": {
+          "n": 14,
+          "correct": 14,
+          "pct": 100.0
+        },
+        "other": {
+          "n": 14,
+          "correct": 13,
+          "pct": 92.86
+        },
+        "philosophy": {
+          "n": 14,
+          "correct": 10,
+          "pct": 71.43
+        },
+        "physics": {
+          "n": 14,
+          "correct": 13,
+          "pct": 92.86
+        },
+        "psychology": {
+          "n": 14,
+          "correct": 12,
+          "pct": 85.71
+        }
+      }
+    }
+  ],
+  "truncation_forensics": {
+    "aime2025": {
+      "non_truncated_n": 30,
+      "non_truncated_correct": 29,
+      "non_truncated_pct": 96.67,
+      "truncated_n": 0,
+      "truncated_correct": 0,
+      "server_truncations": 0,
+      "harness_token_limit_kills": 0
+    },
+    "aime2026": {
+      "non_truncated_n": 30,
+      "non_truncated_correct": 29,
+      "non_truncated_pct": 96.67,
+      "truncated_n": 0,
+      "truncated_correct": 0,
+      "server_truncations": 0,
+      "harness_token_limit_kills": 0
+    },
+    "gpqa_diamond": {
+      "non_truncated_n": 198,
+      "non_truncated_correct": 175,
+      "non_truncated_pct": 88.38,
+      "truncated_n": 0,
+      "truncated_correct": 0,
+      "server_truncations": 0,
+      "harness_token_limit_kills": 0
+    },
+    "mmlu_pro": {
+      "non_truncated_n": 200,
+      "non_truncated_correct": 171,
+      "non_truncated_pct": 85.5,
+      "truncated_n": 0,
+      "truncated_correct": 0,
+      "server_truncations": 0,
+      "harness_token_limit_kills": 0
+    }
+  },
+  "notes": ""
+}

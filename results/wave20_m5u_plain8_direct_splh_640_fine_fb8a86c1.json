@@ -1,0 +1,67 @@
+{
+  "schema": "openllms-concurrency-slo/2.0",
+  "backends": [
+    "http://127.0.0.1:18892"
+  ],
+  "model": "bonelli/Qwen4-35B-A3B-M5-PLAIN8",
+  "max_tokens": 256,
+  "thinking": "off",
+  "temperature": 0.0,
+  "slo_gate": {
+    "p95_ttft_s_lt": 2.0,
+    "per_stream_wall_ge": 15.0
+  },
+  "summary": {
+    "max_slo_concurrency": 0,
+    "max_slo_agg_tok_s": 0.0,
+    "max_slo_per_stream_tok_s": 0.0,
+    "max_slo_p95_ttft_s": null,
+    "peak_agg_concurrency": 464,
+    "peak_agg_tok_s": 6879.1,
+    "cliff_concurrency": null
+  },
+  "rows": [
+    {
+      "concurrency": 456,
+      "ok": 456,
+      "errors": 0,
+      "end_stop": 0,
+      "total_tokens": 116736,
+      "wall_s": 17.2,
+      "agg_tok_s": 6788.9,
+      "per_stream_wall_tok_s": 14.89,
+      "per_stream_dec_tok_s": 16.19,
+      "p50_ttft_s": 1.098,
+      "p95_ttft_s": 1.125,
+      "slo_pass": false
+    },
+    {
+      "concurrency": 464,
+      "ok": 464,
+      "errors": 0,
+      "end_stop": 0,
+      "total_tokens": 118784,
+      "wall_s": 17.27,
+      "agg_tok_s": 6879.1,
+      "per_stream_wall_tok_s": 14.83,
+      "per_stream_dec_tok_s": 15.97,
+      "p50_ttft_s": 0.586,
+      "p95_ttft_s": 1.14,
+      "slo_pass": false
+    },
+    {
+      "concurrency": 472,
+      "ok": 472,
+      "errors": 0,
+      "end_stop": 0,
+      "total_tokens": 120832,
+      "wall_s": 17.65,
+      "agg_tok_s": 6846.5,
+      "per_stream_wall_tok_s": 14.51,
+      "per_stream_dec_tok_s": 15.64,
+      "p50_ttft_s": 1.098,
+      "p95_ttft_s": 1.122,
+      "slo_pass": false
+    }
+  ]
+}
