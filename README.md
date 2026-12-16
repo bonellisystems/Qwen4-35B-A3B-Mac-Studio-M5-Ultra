@@ -2,6 +2,58 @@
 
 ![Qwen4-35B-A3B on Apple Mac Studio M5 Ultra — Wave 20 Canonical OpenLLMs Retina Card](assets/qwen4-35b-a3b-m5-ultra-wave20-x-card.png)
 
+## Canonical Benchmark Table (Thinking OFF & Effort `low`)
+
+> **Pack & Sampling Fingerprint:** Wave 20 (`bonelli-splash-m5 @ fb59b08e`) · `bonelli/Qwen4-35B-A3B-M5-PLAIN8` (8-bit full-K `PLAIN8` + `AF8G64` PLE, `58.37 GiB`, `0.00 MiB` swap) · Speed & Concurrency at greedy `T=0.0` (C++20 `kqueue` Zero-Python Direct-`SPLH`, `DP=1` 640-lane `c <= 384` / `DP=2` `2×320` `c >= 512`) · Intelligence at stock `T=1.0` (UK AISI `inspect_ai`, VulcanBench retired moving forward per `openllms-bench @ 6ea79bb`).
+
+### Speed, Concurrency & Long-Context (`16K → 1M`)
+
+| Metric | Thinking OFF (`T=0.0`) | Effort `low` (`T=0.0`) | Notes / Comparison |
+|---|---:|---:|---|
+| **`c=1` Prose** (`tok/s`) | `138.3` | `141.3` | 3-rep median (`166.6` `max`, `25.8 ms` TTFT) |
+| **`c=1` Code** (`tok/s`) | `281.2` | `233.3` | 3-rep median (`26.0 ms` TTFT, `0` leaks) |
+| **`c=1` Chat** (`tok/s`) | `186.1` | `157.5` | 3-rep median (`19.5 ms` TTFT, `0` leaks) |
+| **`c=1` JSON** (`tok/s`) | `155.1` | `168.3` | `36/36` canonical exact vs BF16 (`44.3–46.4 ms` TTFT) |
+| **`c=1` Agentic** (`tok/s`) | `227.1` | `197.5` | `7/7` `tool_audit --thinking-both`, `0` leaks |
+| **`c=1` Concurrency** (agg `tok/s`) | `301.1` (`301.1`/u · `0.05s` p95) | `Pending` | `DP=1` (`321.0` dec) |
+| **`c=4` Concurrency** (agg `tok/s`) | `Pending` | `Pending` | Not in W20 ladder (`c=1,16,64..640`) |
+| **`c=8` Concurrency** (agg `tok/s`) | `Pending` | `Pending` | Not in W20 ladder (`c=1,16,64..640`) |
+| **`c=16` Concurrency** (agg `tok/s`) | `1,898.5` (`118.7`/u · `0.16s` p95) | `Pending` | `DP=1` (`134.5` dec, SLO PASS) |
+| **`c=32` Concurrency** (agg `tok/s`) | `Pending` | `Pending` | Not in W20 ladder (`c=1,16,64..640`) |
+| **`c=64` Concurrency** (agg `tok/s`) | `4,220.1` (`65.9`/u · `0.29s` p95) | `Pending` | `DP=1` (`74.6` dec, SLO PASS; `DP=2` `3,591.5`) |
+| **`c=96` Concurrency** (agg `tok/s`) | `Pending` | `Pending` | Not in W20 ladder (`c=64,128..640`) |
+| **`c=128` / Max Slots (`c=640`)** (agg `tok/s`) | `5,622.6` (`c=128` `1×`, `0.40s` p95) · `9,133.7` (`c=640` `DP=2`, `1.42s` p95) | `Pending` | `c=256` `7,104.7` (`1×`) · `c=512` `8,656.6` (`DP=2`) |
+| **Peak Aggregate** (`tok/s`) | **`9,133.7`** (`DP=2` @ `c=640`, `1.42s` p95) | `Pending` | `DP=1` `8,833.4` @ `c=640` (`0` err, `0.00M` swap) |
+| **Max Goodput SLO** (`<2s` p95 & `≥15/u`) | **`c=576` · `8,942.6` (`15.53`/u · `1.19s` p95)** | `Pending` | `DP=2` (`DP=1`: `c=576` · `8,645.5` · `15.01`/u · `1.26s`) |
+| **Cold Prefill `16K`** (`tok/s`) | `Pending` | `Pending` | `4K`: `15,826.7` (`0.25s`) · `8K`: `16,924.6` (`0.47s`) |
+| **Cold Prefill `32K`** (`tok/s`) | **`15,836.1`** (`1.85s`, `29,342t`) | `Pending` | `3/3` needles (`26.9K` W19 `15,546`) |
+| **Cold Prefill `64K`** (`tok/s`) | `Pending` | `Pending` | `80.4K`: `15,216.0` (`3/3` needles) |
+| **Cold Prefill `128K`** (`tok/s`) | **`15,025.2`** (`8.62s`, `129,484t`) | `Pending` | First `>15K` live HTTP `128K` cold prefill |
+| **Cold Prefill `256K`** (`tok/s`) | `Pending` | `Pending` | Covered by `128K → 1.02M` ladder |
+| **Cold Prefill `512K`** (`tok/s`) | `Pending` | `Pending` | Covered by `128K → 1.02M` ladder |
+| **Cold Prefill `1M`** (`tok/s`) | **`10,918.0`** (`91.46s`, `998,541t`) | `Pending` | Warm `1M` TTFT: **`133.3 ms`** (`7.49M t/s`, `3/3` needles) |
+| **Decode @ `1M` Depth** (`tok/s`) | **`189.5`** warm / **`153.9`** cold | `Pending` | `998,541` prompt tok, `288.8 GiB` VRAM, `0.00M` swap |
+
+### Intelligence (UK AISI `inspect_ai`) & Voxel World Building
+
+| Benchmark | Result (`d=1` / Stock Best, `T=1.0`) | Notes |
+|---|---:|---|
+| **OpenLLMs IQ v1 Composite** (`1,108` items) | **`86.87` (`AF8 d=1`) · `83.70` (`P8 d=1`) · `90.15` (Stock Best)** | `0/0/0/0/0` leaks/empty/cut/kill/err; `P8 d=1` @ `1,028 t/s` |
+| **AIME 2025 / AIME 2026** (`30 + 30`) | **`100.00% / 100.00%` (`60/60`, W20 3-Depth)** | `P8 d=1`: `93.3% / 96.7%` (`57/60`); `0.0%` CLTM cap |
+| **HumanEval-164 Rush** (`164`) | **`99.39%` (`163/164`, W20 `-r5`)** | `AF8 d=1`: `97.56%` (`540.9 t/s`); `P8 d=1`: `96.34%` (`1,081 t/s`) |
+| **IFEval Strict** (`200`) | **`95.48%` (W19 `-auto`)** | `Hyb d=1`: `90.55%`; `AF8 d=1`: `88.09%`; `P8 d=1`: `85.9%` |
+| **GPQA Diamond** (`198`) | **`89.39%` (`177/198`, W19 `P8 d=1`)** | W20 3-Depth: `88.38%` (`89.29%` net of 2 timeouts) |
+| **APPS-Competition** (`30`) | **`73.33%` (`22/30`, W4 `AF8 d=1`)** | W19 `-r5`: `70.0%`; W20 `-r5`: `63.33%` |
+| **MMLU-Pro** (`200` stratified) | **`87.50%` (W4 `R2`)** | W19 `-best4`: `87.0%`; `P8 d=1`: `86.0%`; W20 3-Depth: `85.5%` |
+| **BFCL v3 Tools** (`256` stratified) | **`85.94%` (`220/256`, W20 `-auto`, `68.0s`)** | `+5.94 pp` vs `d=1`, `0` leaks |
+| **BBEH Extra Hard** (`115` fast / `230` v2) | `Pending` | Frontier IQ v2 (VulcanBench retired; W4 legacy V4: `20/23 = 86.96%`) |
+| **LiveBench** (`100` fast / `150` v2) | `Pending` | Contamination-free 5-domain (`--tier fast` / `--tier 2`) |
+| **MuSR Deductive** (`150` v2) | `Pending` | Long-narrative multi-step (`--tier 2`) |
+| **Voxel Race — 8 Worlds** (`ciru-ai/voxel-race`) | **`8/8` · `2m 04.7s` · `1,893.2` pk / `684.6` avg** | `--thinking low`, `85,380` out tok, `0` err, `0.00M` swap |
+| **Voxel Race — MAX SLO Worlds (`576w` `DP=2`)** | **`576/576` · `25m 46.0s` · `7,644.4` pk / `3,740.7` avg** | `5,783,266` out tok (`DP=1 256w`: `256/256`, `13m 13s`, `6,110` pk) |
+
+---
+
 - **Live Multi-Machine Dashboard:** [openllms.bonellisystems.com](https://openllms.bonellisystems.com/)
 - **Custom M5 Ultra Metal 4.1 Engine Fork (`m5-ultra-max` @ `fb59b08e`, Wave 20 — 640-Lane Zero-Python Direct-`SPLH` + `DP=2` + 5 Host `O(N²) → O(1)/O(N log N)` Kills + In-RAM PLE + DFlash2 Crossover + Wave 20A/B/C NAX/GDN/QSA):** [github.com/bonellisystems/splash-m5-ultra](https://github.com/bonellisystems/splash-m5-ultra/tree/m5-ultra-max)
 - **Zero-Python Direct-`SPLH` & C++20 macOS `kqueue` Gateway (`router-cpp/`):** [router-cpp/qwen4_m5_gateway.cpp](router-cpp/qwen4_m5_gateway.cpp) · [router-cpp/splh_protocol.hpp](router-cpp/splh_protocol.hpp) · [router-cpp/qwen4_bpe.hpp](router-cpp/qwen4_bpe.hpp) (`0` external deps, `23–28 MiB` RSS, `DP=1` & `DP=2`, `--no-affinity`, `--fallback-py-url`, `--sim-compact`)
